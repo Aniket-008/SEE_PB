@@ -11,18 +11,18 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
+  Palette,
+  Check,
   PieChart,
   Plus,
   Search,
   Settings,
-  Sun,
   TrendingUp,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
-import { PageId } from '../types/finance';
+import { AppearanceTheme, PageId } from '../types/finance';
 import { getSmartAlerts } from '../utils/analytics';
 import { formatDateDisplay, formatINR } from '../utils/formatters';
 import { CategoryIcon, getCategoryIconPalette } from './CategoryIcon';
@@ -44,6 +44,11 @@ const NAV_ITEMS: Array<{
   { id: 'budgets', label: 'Budgets', shortLabel: 'Budgets', icon: PieChart },
   { id: 'insights', label: 'Insights & Analytics', shortLabel: 'Insights', icon: BarChart3 },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+];
+
+const THEME_OPTIONS: Array<{ id: AppearanceTheme; label: string; color: string }> = [
+  { id: 'light', label: 'White', color: '#FFFFFF' },
+  { id: 'dark', label: 'Dark', color: '#13A984' },
 ];
 
 const SpendSenseLogo: React.FC = () => (
@@ -92,7 +97,7 @@ export const Layout: React.FC<LayoutProps> = ({
     activePage,
     setActivePage,
     settings,
-    toggleTheme,
+    setTheme,
     globalSearchQuery,
     setGlobalSearchQuery,
   } = useFinance();
@@ -104,7 +109,9 @@ export const Layout: React.FC<LayoutProps> = ({
   const [searchFocused, setSearchFocused] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
 
+  const themeContainerRef = useRef<HTMLDivElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const alertsContainerRef = useRef<HTMLDivElement>(null);
   const profileContainerRef = useRef<HTMLDivElement>(null);
@@ -155,9 +162,27 @@ export const Layout: React.FC<LayoutProps> = ({
       ) {
         setProfileMenuOpen(false);
       }
+      if (
+        themeContainerRef.current &&
+        !themeContainerRef.current.contains(e.target as Node)
+      ) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSearchFocused(false);
+        setAlertsOpen(false);
+        setProfileMenuOpen(false);
+        setThemeMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   const handleNavClick = (id: PageId) => {
@@ -547,28 +572,55 @@ export const Layout: React.FC<LayoutProps> = ({
                 )}
               </div>
 
-              {/* Light / Dark Toggle */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={
-                  settings.theme === 'dark'
-                    ? 'Switch to light mode'
-                    : 'Switch to dark mode'
-                }
-                title={
-                  settings.theme === 'dark'
-                    ? 'Switch to light mode'
-                    : 'Switch to dark mode'
-                }
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E1EDE6] bg-white text-[#23364A] shadow-[0_2px_8px_rgba(16,29,53,0.03)] transition-colors hover:bg-[#E8F8F1] sm:h-10 sm:w-10 dark:border-[#1C4238] dark:bg-[#0E2922] dark:text-[#D2E5DD] dark:hover:bg-[#16372F]"
-              >
-                {settings.theme === 'dark' ? (
-                  <Sun className="h-[17px] w-[17px] text-[#FFC343]" />
-                ) : (
-                  <Moon className="h-[17px] w-[17px]" />
+              {/* Global appearance selector */}
+              <div ref={themeContainerRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setThemeMenuOpen((open) => !open)}
+                  aria-label="Choose appearance theme"
+                  aria-haspopup="menu"
+                  aria-expanded={themeMenuOpen}
+                  className="flex h-9 items-center gap-1.5 rounded-full border border-[#E1EDE6] bg-white px-3 text-[#23364A] shadow-[0_2px_8px_rgba(16,29,53,0.03)] transition-colors hover:bg-[#E8F8F1] sm:h-10 dark:border-[#1C4238] dark:bg-[#0E2922] dark:text-[#D2E5DD] dark:hover:bg-[#16372F]"
+                >
+                  <Palette className="h-[17px] w-[17px]" />
+                  <span className="hidden text-xs font-semibold sm:inline">Theme</span>
+                  <ChevronDown className={`h-3.5 w-3.5 transition-transform ${themeMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {themeMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Appearance themes"
+                    className="absolute top-full right-0 z-[80] mt-2 w-60 overflow-hidden rounded-2xl border border-[#DCEAE2] bg-white p-2 shadow-2xl dark:border-[#1C4238] dark:bg-[#0E2922]"
+                  >
+                    <p className="px-2.5 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[#607080] dark:text-[#8EB0A3]">
+                      Choose appearance
+                    </p>
+                    {THEME_OPTIONS.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={settings.theme === option.id}
+                        onClick={() => {
+                          setTheme(option.id);
+                          setThemeMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition-colors hover:bg-[#E8F8F1] dark:hover:bg-[#16372F] ${settings.theme === option.id ? 'bg-[#E8F8F1] text-[#003F35] dark:bg-[#16372F] dark:text-white' : 'text-[#23364A] dark:text-[#D2E5DD]'}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 shrink-0 rounded-full ring-2 ring-white shadow-sm dark:ring-[#0E2922]"
+                          style={{ backgroundColor: option.color }}
+                        />
+                        <span className="flex-1">{option.label}</span>
+                        {settings.theme === option.id && (
+                          <Check className="h-4 w-4 text-[#00866A] dark:text-[#13A984]" />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 )}
-              </button>
+              </div>
             </div>
           </header>
 

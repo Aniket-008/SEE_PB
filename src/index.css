@@ -98,3 +98,19 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(96, 112, 128, 0.4);
 }
+
+
+/* Keep native browser controls aligned with the selected appearance. */
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root[data-theme] * {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 150ms;
+  transition-timing-function: ease;
+}

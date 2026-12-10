@@ -254,7 +254,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <section className="relative z-10 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0">
           <h1 className="font-display text-[20px] font-extrabold tracking-tight text-[#101D35] sm:text-[26px] dark:text-[#F1F8F5]">
-            Good afternoon, {authDisplayName || settings.displayName || 'there'}! 👋
+            Welcome back{(authDisplayName || settings.displayName) && (authDisplayName || settings.displayName) !== 'User' ? `, ${authDisplayName || settings.displayName}` : ''}! 👋
           </h1>
           <p className="mt-0.5 text-[12.5px] font-medium text-[#607080] sm:text-[13px] dark:text-[#8EB0A3]">
             Here&apos;s your financial overview for {formatMonthLabel(selectedMonth)}
@@ -550,20 +550,20 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               >
                 <defs>
                   <linearGradient id="spendingAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#13A984" stopOpacity={0.26} />
-                    <stop offset="85%" stopColor="#DDF5EB" stopOpacity={0.04} />
+                    <stop offset="0%" stopColor="var(--ss-primary)" stopOpacity={0.26} />
+                    <stop offset="85%" stopColor="var(--ss-mint)" stopOpacity={0.04} />
                     <stop offset="100%" stopColor="#FFFFFF" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="#E8F1EC"
+                  stroke="var(--ss-border)"
                   strokeOpacity={0.8}
                 />
                 <XAxis
                   dataKey="shortMonth"
-                  tick={{ fontSize: 11, fill: '#607080', fontWeight: 500 }}
+                  tick={{ fontSize: 11, fill: 'var(--ss-text-muted)', fontWeight: 500 }}
                   axisLine={false}
                   tickLine={false}
                   dy={6}
@@ -581,9 +581,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   }
                   contentStyle={{
                     borderRadius: '14px',
-                    border: '1px solid #DCEAE2',
-                    backgroundColor: '#FFFFFF',
-                    color: '#101D35',
+                    border: '1px solid var(--ss-border)',
+                    backgroundColor: 'var(--ss-card)',
+                    color: 'var(--ss-text-primary)',
                     fontSize: '12px',
                     fontWeight: 600,
                     boxShadow: '0 8px 24px rgba(0, 63, 53, 0.12)',
@@ -592,7 +592,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <Area
                   type="monotone"
                   dataKey="expenses"
-                  stroke="#079B78"
+                  stroke="var(--ss-primary-mid)"
                   strokeWidth={2.75}
                   fill="url(#spendingAreaGrad)"
                   isAnimationActive={false}

@@ -47,6 +47,7 @@ import {
   updateTransaction as updateTransactionInDb,
 } from '../services/transactionService';
 import {
+  AppearanceTheme,
   Budget,
   PageId,
   Transaction,
@@ -58,20 +59,24 @@ import { generateId } from '../utils/formatters';
 import { useAuth } from './AuthContext';
 
 const THEME_PREF_KEY = 'spendsense_theme_pref';
+const AVAILABLE_THEMES: AppearanceTheme[] = ['light', 'dark'];
 
-function readThemePreference(): 'light' | 'dark' {
+function readThemePreference(): AppearanceTheme {
   try {
-    const raw = localStorage.getItem(THEME_PREF_KEY);
-    if (raw === 'dark' || raw === 'light') return raw;
+    if (typeof window === 'undefined') return 'light';
+    const raw = window.localStorage.getItem(THEME_PREF_KEY);
+    if (raw && AVAILABLE_THEMES.includes(raw as AppearanceTheme)) {
+      return raw as AppearanceTheme;
+    }
   } catch {
     // Ignore storage access issues
   }
   return 'light';
 }
 
-function saveThemePreference(theme: 'light' | 'dark'): void {
+function saveThemePreference(theme: AppearanceTheme): void {
   try {
-    localStorage.setItem(THEME_PREF_KEY, theme);
+    window.localStorage.setItem(THEME_PREF_KEY, theme);
   } catch {
     // Ignore storage access issues
   }
@@ -142,6 +147,7 @@ interface FinanceContextValue {
     toMonth: string
   ) => Promise<number | null>;
   updateSettings: (updates: Partial<UserSettings>) => Promise<boolean>;
+  setTheme: (theme: AppearanceTheme) => void;
   toggleTheme: () => void;
   loadDemoData: () => Promise<boolean>;
   clearDemoData: () => Promise<boolean>;
@@ -163,7 +169,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [categoryLookup, setCategoryLookup] = useState<CategoryLookup>(() =>
     createCategoryLookup([])
   );
-  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
+  const [theme, setTheme] = useState<AppearanceTheme>(() =>
     readThemePreference()
   );
   const [settingsState, setSettingsState] = useState<UserSettings>(() => ({
@@ -202,11 +208,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    root.dataset.theme = theme;
+    root.classList.toggle('dark', theme === 'dark');
     saveThemePreference(theme);
   }, [theme]);
 
@@ -491,6 +494,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
     [runMutation, user, theme, refreshProfile]
   );
 
+  const updateTheme = useCallback((nextTheme: AppearanceTheme) => {
+    setTheme(nextTheme);
+  }, []);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   }, []);
@@ -672,6 +679,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
     deleteBudget,
     copyBudgetsFromPreviousMonth,
     updateSettings,
+    setTheme: updateTheme,
     toggleTheme,
     loadDemoData,
     clearDemoData,
