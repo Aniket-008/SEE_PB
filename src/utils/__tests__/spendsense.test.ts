@@ -8,12 +8,16 @@ import {
   transactionsToCsv,
 } from '../csvParser';
 import { parseMultipleSms, parseSingleSms } from '../smsParser';
+import { format } from 'date-fns';
 import {
   calculateMonthlySummary,
   generateAnalyticsReport,
   getBudgetProgressList,
+  getCategoryBreakdown,
+  getDashboardSmartInsight,
   getSmartAlerts,
 } from '../analytics';
+import { createDemoBudgets, createDemoTransactions } from '../demoData';
 import { Budget, Transaction } from '../../types/finance';
 
 describe('Rule-based Automatic Categorization Engine', () => {
@@ -207,5 +211,30 @@ describe('Budgets, Smart Alerts & Analytics', () => {
     expect(report.highestCategory?.category).toBe('Food & Dining');
     expect(report.highestTransaction?.id).toBe('t1');
     expect(report.narrativeInsights.length).toBeGreaterThan(0);
+  });
+
+  it('produces exact calibrated demo figures and consistent category totals', () => {
+    const currentMonth = format(new Date(), 'yyyy-MM');
+    const demoTxs = createDemoTransactions();
+    const demoBudgets = createDemoBudgets(currentMonth);
+
+    const summary = calculateMonthlySummary(demoTxs, demoBudgets, currentMonth, 25000);
+    expect(summary.totalExpenses).toBe(18450);
+    expect(summary.totalIncome).toBe(35000);
+    expect(summary.overallBudgetLimit).toBe(25000);
+    expect(summary.remainingBudget).toBe(6550);
+    expect(summary.totalTransactions).toBe(28);
+
+    const breakdown = getCategoryBreakdown(demoTxs, currentMonth);
+    const byCat = Object.fromEntries(breakdown.map((b) => [b.category, b.amount]));
+    expect(byCat['Food & Dining']).toBe(5904);
+    expect(byCat['Shopping']).toBe(5166);
+    expect(byCat['Transportation']).toBe(3321);
+    expect(byCat['Bills & Utilities']).toBe(1845);
+    expect(byCat['Entertainment']).toBe(1292);
+    expect(byCat['Others']).toBe(922);
+
+    const insight = getDashboardSmartInsight(demoTxs, demoBudgets, currentMonth, 25000);
+    expect(insight?.message).toContain('25% more on shopping');
   });
 });

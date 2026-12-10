@@ -1,4 +1,4 @@
-import { format, getDaysInMonth, parseISO, subMonths } from 'date-fns';
+import { differenceInCalendarMonths, format, getDaysInMonth, parseISO, subMonths } from 'date-fns';
 import {
   Budget,
   EXPENSE_CATEGORIES,
@@ -28,10 +28,13 @@ export interface CategoryBreakdownItem {
 export interface TrendPoint {
   monthKey: string;
   label: string;
+  shortMonth: string;
   expenses: number;
   income: number;
   savings: number;
 }
+
+export type TrendRange = '6M' | '1Y' | 'All';
 
 export interface BudgetProgress {
   budget: Budget;
@@ -71,6 +74,23 @@ export interface AnalyticsReport {
   monthlyDiffPct: number | null;
   categoryComparisons: CategoryComparisonItem[];
   narrativeInsights: string[];
+}
+
+export interface SummarySparklines {
+  expensesChangePct: number | null;
+  incomeChangePct: number | null;
+  budgetUsedPct: number;
+  txCountDiff: number | null;
+  expensesSeries: number[];
+  incomeSeries: number[];
+  remainingSeries: number[];
+  txCountSeries: number[];
+}
+
+export interface DashboardSmartInsight {
+  id: string;
+  title: string;
+  message: string;
 }
 
 export function getMonthTransactions(
@@ -162,7 +182,7 @@ export function getCategoryBreakdown(
       amount: Math.round(data.amount * 100) / 100,
       percentage: (data.amount / total) * 100,
       count: data.count,
-      color: CATEGORY_META[category]?.color || '#64748b',
+      color: CATEGORY_META[category]?.color || '#B6C1CA',
     }))
     .sort((a, b) => b.amount - a.amount);
 }
@@ -171,7 +191,35 @@ export function getSixMonthTrend(
   transactions: Transaction[],
   anchorMonthKey: string
 ): TrendPoint[] {
-  const keys = getLastNMonthKeys(anchorMonthKey, 6);
+  return getSpendingTrendByRange(transactions, anchorMonthKey, '6M');
+}
+
+export function getSpendingTrendByRange(
+  transactions: Transaction[],
+  anchorMonthKey: string,
+  range: TrendRange
+): TrendPoint[] {
+  let keys: string[];
+
+  if (range === '6M') {
+    keys = getLastNMonthKeys(anchorMonthKey, 6);
+  } else if (range === '1Y') {
+    keys = getLastNMonthKeys(anchorMonthKey, 12);
+  } else {
+    const monthKeys = transactions
+      .map((t) => getMonthKey(t.date))
+      .filter((k) => k <= anchorMonthKey)
+      .sort();
+    if (monthKeys.length === 0) {
+      keys = getLastNMonthKeys(anchorMonthKey, 6);
+    } else {
+      const earliest = parseISO(`${monthKeys[0]}-01`);
+      const anchor = parseISO(`${anchorMonthKey}-01`);
+      const span = Math.max(6, Math.min(36, differenceInCalendarMonths(anchor, earliest) + 1));
+      keys = getLastNMonthKeys(anchorMonthKey, span);
+    }
+  }
+
   return keys.map((key) => {
     const txs = getMonthTransactions(transactions, key);
     const expenses = txs
@@ -180,14 +228,86 @@ export function getSixMonthTrend(
     const income = txs
       .filter((t) => t.type === 'income')
       .reduce((sum, t) => sum + t.amount, 0);
+    const parsed = parseISO(`${key}-01`);
     return {
       monthKey: key,
       label: formatMonthLabel(key, true),
+      shortMonth: format(parsed, range === '6M' ? 'MMM' : 'MMM yy'),
       expenses: Math.round(expenses * 100) / 100,
       income: Math.round(income * 100) / 100,
       savings: Math.round((income - expenses) * 100) / 100,
     };
   });
+}
+
+export function getSummarySparklines(
+  transactions: Transaction[],
+  budgets: Budget[],
+  monthKey: string,
+  defaultMonthlyBudget: number
+): SummarySparklines {
+  const keys = getLastNMonthKeys(monthKey, 6);
+  const currentSummary = calculateMonthlySummary(
+    transactions,
+    budgets,
+    monthKey,
+    defaultMonthlyBudget
+  );
+  const prevMonthKey = getPreviousMonthKey(monthKey);
+  const prevSummary = calculateMonthlySummary(
+    transactions,
+    budgets,
+    prevMonthKey,
+    defaultMonthlyBudget
+  );
+
+  const expensesSeries: number[] = [];
+  const incomeSeries: number[] = [];
+  const remainingSeries: number[] = [];
+  const txCountSeries: number[] = [];
+
+  for (const key of keys) {
+    const s = calculateMonthlySummary(transactions, budgets, key, defaultMonthlyBudget);
+    expensesSeries.push(s.totalExpenses);
+    incomeSeries.push(s.totalIncome);
+    remainingSeries.push(Math.max(0, s.remainingBudget));
+    txCountSeries.push(s.totalTransactions);
+  }
+
+  const expensesChangePct =
+    prevSummary.totalExpenses > 0
+      ? ((currentSummary.totalExpenses - prevSummary.totalExpenses) /
+          prevSummary.totalExpenses) *
+        100
+      : null;
+
+  const incomeChangePct =
+    prevSummary.totalIncome > 0
+      ? ((currentSummary.totalIncome - prevSummary.totalIncome) /
+          prevSummary.totalIncome) *
+        100
+      : null;
+
+  const budgetUsedPct =
+    currentSummary.overallBudgetLimit > 0
+      ? (currentSummary.totalExpenses / currentSummary.overallBudgetLimit) * 100
+      : 0;
+
+  const txCountDiff =
+    prevSummary.totalTransactions > 0
+      ? currentSummary.totalTransactions - prevSummary.totalTransactions
+      : null;
+
+  return {
+    expensesChangePct,
+    incomeChangePct,
+    budgetUsedPct,
+    txCountDiff,
+    expensesSeries,
+    incomeSeries,
+    remainingSeries,
+    txCountSeries,
+  };
 }
 
 export function getBudgetProgressList(
@@ -244,7 +364,6 @@ export function getSmartAlerts(
   const alerts: SmartAlert[] = [];
   const progressList = getBudgetProgressList(transactions, budgets, monthKey);
 
-  // Check if Overall budget exists in list; if not, check defaultMonthlyBudget
   const hasExplicitOverall = progressList.some((p) => p.budget.category === 'Overall');
   if (!hasExplicitOverall && defaultMonthlyBudget > 0) {
     const summary = calculateMonthlySummary(
@@ -291,7 +410,6 @@ export function getSmartAlerts(
     }
   }
 
-  // Month-over-month significant spending spike check (>= 15%)
   const currentExpenses = getMonthTransactions(transactions, monthKey)
     .filter((t) => t.type === 'expense')
     .reduce((s, t) => s + t.amount, 0);
@@ -313,6 +431,71 @@ export function getSmartAlerts(
   }
 
   return alerts;
+}
+
+export function getDashboardSmartInsight(
+  transactions: Transaction[],
+  budgets: Budget[],
+  monthKey: string,
+  defaultMonthlyBudget: number
+): DashboardSmartInsight | null {
+  const report = generateAnalyticsReport(
+    transactions,
+    budgets,
+    monthKey,
+    defaultMonthlyBudget
+  );
+
+  if (report.totalMonthlyExpenditure <= 0) {
+    return {
+      id: `empty-${monthKey}`,
+      title: 'Smart Insight',
+      message: `Start adding or importing transactions for ${formatMonthLabel(monthKey)} to unlock tailored spending insights.`,
+    };
+  }
+
+  // Look for a notable category-level MoM increase (prioritizing Shopping if it spiked >= 15%)
+  const spikes = report.categoryComparisons
+    .filter((c) => c.pctChange !== null && c.pctChange >= 15 && c.current >= 300)
+    .sort((a, b) => {
+      if (a.category === 'Shopping') return -1;
+      if (b.category === 'Shopping') return 1;
+      return (b.pctChange || 0) - (a.pctChange || 0);
+    });
+
+  if (spikes.length > 0 && spikes[0].pctChange !== null) {
+    const target = spikes[0];
+    const pct = Math.round(target.pctChange ?? 0);
+    const catLower = target.category.toLowerCase();
+    return {
+      id: `spike-${monthKey}-${target.category}`,
+      title: 'Smart Insight',
+      message: `You spent ${pct}% more on ${catLower} this month. Consider reducing non-essential purchases.`,
+    };
+  }
+
+  // Fallback to budget utilization insight
+  const progressList = getBudgetProgressList(transactions, budgets, monthKey).filter(
+    (p) => p.budget.category !== 'Overall'
+  );
+  const topBudget = progressList[0];
+  if (topBudget && topBudget.percentage >= 80) {
+    return {
+      id: `budget-${monthKey}-${topBudget.budget.category}`,
+      title: 'Smart Insight',
+      message: `${topBudget.budget.category} is at ${topBudget.percentage.toFixed(0)}% of your monthly budget. Keep an eye on upcoming expenses.`,
+    };
+  }
+
+  if (report.highestCategory) {
+    return {
+      id: `top-${monthKey}-${report.highestCategory.category}`,
+      title: 'Smart Insight',
+      message: `${report.highestCategory.category} accounts for ${report.highestCategory.percentage.toFixed(0)}% of your spending this month. Your budgets are looking well balanced.`,
+    };
+  }
+
+  return null;
 }
 
 export function generateAnalyticsReport(
@@ -414,7 +597,6 @@ export function generateAnalyticsReport(
       );
     }
 
-    // Highlight notable category-level MoM shift
     const notableShift = categoryComparisons.find(
       (c) => c.pctChange !== null && Math.abs(c.pctChange) >= 15 && Math.max(c.current, c.previous) >= 300
     );
@@ -425,7 +607,6 @@ export function generateAnalyticsReport(
       );
     }
 
-    // Budget utilization insight
     const budgetProgress = getBudgetProgressList(transactions, budgets, monthKey);
     const highestUsedBudget = budgetProgress.find(
       (b) => b.budget.category !== 'Overall' && b.percentage >= 75

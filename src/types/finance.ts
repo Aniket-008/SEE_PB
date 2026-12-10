@@ -1,14 +1,14 @@
 export const EXPENSE_CATEGORIES = [
   'Food & Dining',
-  'Transportation',
   'Shopping',
-  'Entertainment',
+  'Transportation',
   'Bills & Utilities',
+  'Entertainment',
+  'Others',
   'Education',
   'Healthcare',
   'Travel',
   'Groceries',
-  'Other',
 ] as const;
 
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
@@ -61,8 +61,10 @@ export interface Budget {
 
 export interface UserSettings {
   displayName: string;
+  email: string;
   currency: 'INR';
   monthlyBudgetPreference: number;
+  theme: 'light' | 'dark';
 }
 
 export type PageId =

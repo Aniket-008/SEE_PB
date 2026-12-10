@@ -1,16 +1,100 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
+  :root {
+    --ss-bg: #F3F8F5;
+    --ss-bg-alt: #F7FAF8;
+    --ss-card: #FFFFFF;
+    --ss-card-soft: #FCFEFD;
+    --ss-border: #E3EFE8;
+    --ss-border-subtle: #EDF5F0;
+    --ss-text-primary: #101D35;
+    --ss-text-secondary: #23364A;
+    --ss-text-muted: #607080;
+    --ss-primary: #00866A;
+    --ss-primary-mid: #079B78;
+    --ss-primary-light: #13A984;
+    --ss-mint: #DDF5EB;
+    --ss-mint-soft: #E8F8F1;
+    --ss-income: #049B70;
+    --ss-expense: #F04450;
+  }
+
+  .dark {
+    --ss-bg: #071915;
+    --ss-bg-alt: #0B211C;
+    --ss-card: #0E2922;
+    --ss-card-soft: #112F28;
+    --ss-border: #1C4238;
+    --ss-border-subtle: #16372F;
+    --ss-text-primary: #F1F8F5;
+    --ss-text-secondary: #D2E5DD;
+    --ss-text-muted: #8EB0A3;
+    --ss-primary: #13A984;
+    --ss-primary-mid: #16BA91;
+    --ss-primary-light: #25C99F;
+    --ss-mint: #123B31;
+    --ss-mint-soft: #0F3129;
+    --ss-income: #1AC896;
+    --ss-expense: #FF636E;
+  }
+
   body {
-    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Manrope', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    background-color: var(--ss-bg);
+    color: var(--ss-text-primary);
   }
 
   h1, h2, h3, .font-display {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    font-family: 'Manrope', 'Inter', system-ui, sans-serif;
   }
+}
+
+.ss-canvas-bg {
+  background:
+    radial-gradient(circle at 74% 8%, rgba(221, 245, 235, 0.72) 0%, rgba(247, 250, 248, 0) 42%),
+    radial-gradient(circle at 18% 0%, rgba(232, 248, 241, 0.65) 0%, rgba(243, 248, 245, 0) 38%),
+    linear-gradient(180deg, #F5F8F6 0%, #F3F8F5 52%, #F7FAF8 100%);
+}
+
+.dark .ss-canvas-bg {
+  background:
+    radial-gradient(circle at 74% 8%, rgba(19, 169, 132, 0.12) 0%, rgba(7, 25, 21, 0) 44%),
+    linear-gradient(180deg, #071915 0%, #091E19 52%, #0B211C 100%);
+}
+
+.ss-card {
+  background-color: var(--ss-card);
+  border: 1px solid var(--ss-border);
+  box-shadow:
+    0 1px 2px rgba(16, 29, 53, 0.03),
+    0 10px 28px -12px rgba(0, 63, 53, 0.08);
+}
+
+.dark .ss-card {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.25),
+    0 12px 28px -12px rgba(0, 0, 0, 0.45);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(96, 112, 128, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(96, 112, 128, 0.4);
 }

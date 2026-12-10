@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { CategoryBadge } from '../components/CategoryBadge';
+import { CategoryIcon, getCategoryIconPalette } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useFinance } from '../context/FinanceContext';
 import {
@@ -33,10 +34,15 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   onOpenAddTransaction,
   onEditTransaction,
 }) => {
-  const { transactions, updateTransaction, deleteTransaction, showToast } =
-    useFinance();
+  const {
+    transactions,
+    globalSearchQuery,
+    setGlobalSearchQuery,
+    updateTransaction,
+    deleteTransaction,
+    showToast,
+  } = useFinance();
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | TransactionType>('all');
   const [filterCategory, setFilterCategory] = useState<string>('all');
   const [dateFrom, setDateFrom] = useState('');
@@ -51,7 +57,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   );
 
   const filteredTransactions = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = globalSearchQuery.trim().toLowerCase();
 
     return transactions
       .filter((tx) => {
@@ -63,7 +69,9 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
           const matchesTitle = tx.title.toLowerCase().includes(q);
           const matchesDesc = tx.description.toLowerCase().includes(q);
           const matchesCategory = tx.category.toLowerCase().includes(q);
-          if (!matchesTitle && !matchesDesc && !matchesCategory) return false;
+          const matchesMethod = tx.paymentMethod.toLowerCase().includes(q);
+          if (!matchesTitle && !matchesDesc && !matchesCategory && !matchesMethod)
+            return false;
         }
         return true;
       })
@@ -78,7 +86,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
       });
   }, [
     transactions,
-    searchQuery,
+    globalSearchQuery,
     filterType,
     filterCategory,
     dateFrom,
@@ -88,14 +96,14 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   ]);
 
   const hasActiveFilters =
-    searchQuery.trim() !== '' ||
+    globalSearchQuery.trim() !== '' ||
     filterType !== 'all' ||
     filterCategory !== 'all' ||
     dateFrom !== '' ||
     dateTo !== '';
 
   const resetFilters = () => {
-    setSearchQuery('');
+    setGlobalSearchQuery('');
     setFilterType('all');
     setFilterCategory('all');
     setDateFrom('');
@@ -141,23 +149,41 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Page Header */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#101D35] dark:text-white">
+            Transactions
+          </h1>
+          <p className="mt-0.5 text-[13px] font-medium text-[#607080] dark:text-[#8EB0A3]">
+            Search, filter, recategorize, edit, or delete your financial entries.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenAddTransaction}
+          className="inline-flex h-10 items-center gap-1.5 self-start rounded-xl bg-[#00866A] px-4 text-[13px] font-semibold text-white shadow-[0_6px_16px_rgba(0,134,106,0.22)] transition-colors hover:bg-[#079B78]"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Add Transaction</span>
+        </button>
+      </div>
+
       {/* Search & Filters */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5">
+      <div className="ss-card rounded-[20px] p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          {/* Search */}
           <div className="relative md:col-span-4">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#607080] dark:text-[#8EB0A3]" />
             <input
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search merchant or description..."
-              aria-label="Search transactions"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 py-2.5 pr-3.5 pl-10 text-sm text-slate-900 outline-none transition-colors focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+              value={globalSearchQuery}
+              onChange={(e) => setGlobalSearchQuery(e.target.value)}
+              placeholder="Search merchant, category, or notes..."
+              aria-label="Filter transactions by keyword"
+              className="w-full rounded-xl border border-[#DCEAE2] bg-[#F7FAF8] py-2.5 pr-3.5 pl-10 text-sm text-[#101D35] outline-none transition-colors focus:border-[#079B78] focus:bg-white focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             />
           </div>
 
-          {/* Type filter */}
           <div className="md:col-span-2">
             <select
               value={filterType}
@@ -165,7 +191,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                 setFilterType(e.target.value as 'all' | TransactionType)
               }
               aria-label="Filter by transaction type"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2.5 text-sm text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             >
               <option value="all">All Types</option>
               <option value="expense">Expense</option>
@@ -173,13 +199,12 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             </select>
           </div>
 
-          {/* Category filter */}
           <div className="md:col-span-2">
             <select
               value={filterCategory}
               onChange={(e) => setFilterCategory(e.target.value)}
               aria-label="Filter by category"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2.5 text-sm text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             >
               <option value="all">All Categories</option>
               {allCategoryOptions.map((cat) => (
@@ -190,7 +215,6 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             </select>
           </div>
 
-          {/* Date From / To */}
           <div className="grid grid-cols-2 gap-2 md:col-span-4">
             <input
               type="date"
@@ -198,7 +222,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
               onChange={(e) => setDateFrom(e.target.value)}
               aria-label="Filter from date"
               title="From date"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-xs text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             />
             <input
               type="date"
@@ -206,27 +230,30 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
               onChange={(e) => setDateTo(e.target.value)}
               aria-label="Filter to date"
               title="To date"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-xs text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             />
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EDF5F0] pt-3 text-xs text-[#607080] dark:border-[#16372F] dark:text-[#8EB0A3]">
           <div className="flex flex-wrap items-center gap-3">
             <span>
-              Showing <strong className="text-slate-800">{filteredTransactions.length}</strong>{' '}
+              Showing{' '}
+              <strong className="text-[#101D35] dark:text-white">
+                {filteredTransactions.length}
+              </strong>{' '}
               of {transactions.length} transactions
             </span>
-            <span className="text-slate-300">|</span>
+            <span className="text-[#DCEAE2] dark:text-[#1C4238]">|</span>
             <span>
               Expenses:{' '}
-              <strong className="text-slate-800 tabular-nums">
+              <strong className="text-[#F04450] tabular-nums">
                 {formatINR(filteredTotals.expenses)}
               </strong>
             </span>
             <span>
               Income:{' '}
-              <strong className="text-emerald-700 tabular-nums">
+              <strong className="text-[#049B70] tabular-nums">
                 {formatINR(filteredTotals.income)}
               </strong>
             </span>
@@ -237,7 +264,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-200"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#E8F8F1] px-2.5 py-1 font-semibold text-[#00866A] hover:bg-[#DDF5EB] dark:bg-[#123B31] dark:text-[#66E3C2]"
               >
                 <X className="h-3 w-3" /> Clear filters
               </button>
@@ -245,10 +272,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             <button
               type="button"
               onClick={() => handleSortToggle('date')}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold transition-colors ${
                 sortField === 'date'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'border-[#C2EBDA] bg-[#E8F8F1] text-[#00866A] dark:border-[#1E5446] dark:bg-[#123B31] dark:text-[#66E3C2]'
+                  : 'border-[#DCEAE2] bg-white text-[#607080] hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#8EB0A3]'
               }`}
             >
               <ArrowDownUp className="h-3 w-3" />
@@ -257,10 +284,10 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             <button
               type="button"
               onClick={() => handleSortToggle('amount')}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-medium transition-colors ${
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-semibold transition-colors ${
                 sortField === 'amount'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  ? 'border-[#C2EBDA] bg-[#E8F8F1] text-[#00866A] dark:border-[#1E5446] dark:bg-[#123B31] dark:text-[#66E3C2]'
+                  : 'border-[#DCEAE2] bg-white text-[#607080] hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#8EB0A3]'
               }`}
             >
               <ArrowDownUp className="h-3 w-3" />
@@ -278,47 +305,47 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
 
       {/* Transactions Table / Empty State */}
       {transactions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+        <div className="ss-card flex flex-col items-center justify-center rounded-[20px] border-dashed px-6 py-16 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F8F1] text-[#00866A] dark:bg-[#123B31]">
             <Wallet className="h-6 w-6" />
           </div>
-          <h3 className="mt-4 text-base font-semibold text-slate-900">
+          <h3 className="font-display mt-4 text-base font-bold text-[#101D35] dark:text-white">
             No transactions yet
           </h3>
-          <p className="mt-1 max-w-sm text-sm text-slate-500">
+          <p className="mt-1 max-w-sm text-sm text-[#607080] dark:text-[#8EB0A3]">
             Start by adding a transaction manually, pasting UPI SMS messages, or importing a CSV bank statement.
           </p>
           <button
             type="button"
             onClick={onOpenAddTransaction}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#079B78]"
           >
             <Plus className="h-4 w-4" /> Add Your First Transaction
           </button>
         </div>
       ) : filteredTransactions.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center">
-          <Filter className="h-9 w-9 text-slate-300" />
-          <h3 className="mt-3 text-base font-semibold text-slate-900">
+        <div className="ss-card flex flex-col items-center justify-center rounded-[20px] px-6 py-14 text-center">
+          <Filter className="h-9 w-9 text-[#B6C1CA]" />
+          <h3 className="font-display mt-3 text-base font-bold text-[#101D35] dark:text-white">
             No matching transactions
           </h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#607080] dark:text-[#8EB0A3]">
             Try adjusting your search term, category, or date range.
           </p>
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-4 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="mt-4 rounded-xl border border-[#DCEAE2] px-4 py-2 text-sm font-semibold text-[#23364A] hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:text-[#D2E5DD]"
           >
             Reset Filters
           </button>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+        <div className="ss-card overflow-hidden rounded-[20px]">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[780px] border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/80 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-[#EDF5F0] bg-[#F7FAF8] text-[11px] font-bold uppercase tracking-wider text-[#607080] dark:border-[#16372F] dark:bg-[#0B211C] dark:text-[#8EB0A3]">
                   <th className="px-5 py-3.5">Date</th>
                   <th className="px-5 py-3.5">Merchant / Description</th>
                   <th className="px-5 py-3.5">Category</th>
@@ -327,82 +354,94 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#EDF5F0] dark:divide-[#16372F]">
                 {filteredTransactions.map((tx) => {
                   const isIncome = tx.type === 'income';
                   const rowCategoryOptions = isIncome
                     ? [...INCOME_CATEGORIES, 'Uncategorized']
                     : [...EXPENSE_CATEGORIES, 'Uncategorized'];
+                  const palette = getCategoryIconPalette(tx.category);
 
                   return (
                     <tr
                       key={tx.id}
-                      className="transition-colors hover:bg-slate-50/70"
+                      className="transition-colors hover:bg-[#F7FAF8] dark:hover:bg-[#112F28]"
                     >
-                      <td className="whitespace-nowrap px-5 py-3.5 text-xs font-medium text-slate-600 tabular-nums">
+                      <td className="whitespace-nowrap px-5 py-3.5 text-xs font-semibold text-[#607080] tabular-nums dark:text-[#8EB0A3]">
                         {formatDateDisplay(tx.date)}
                       </td>
 
                       <td className="max-w-xs px-5 py-3.5">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-semibold text-slate-900">
-                            {tx.title}
-                          </span>
-                          {tx.source === 'demo' && (
-                            <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-700 ring-1 ring-amber-200/70">
-                              Demo
-                            </span>
-                          )}
-                          {(tx.source === 'CSV' || tx.source === 'SMS') && (
-                            <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-sky-700 ring-1 ring-sky-200/70">
-                              {tx.source}
-                            </span>
-                          )}
-                        </div>
-                        {tx.description && tx.description !== tx.title && (
-                          <p className="mt-0.5 truncate text-xs text-slate-500">
-                            {tx.description}
-                          </p>
-                        )}
-                      </td>
-
-                      <td className="px-5 py-3.5">
-                        <div className="flex flex-col items-start gap-1">
-                          <div className="flex items-center gap-1.5">
-                            <select
-                              value={tx.category}
-                              onChange={(e) =>
-                                handleInlineCategoryChange(
-                                  tx,
-                                  e.target.value as TransactionCategory
-                                )
-                              }
-                              aria-label={`Change category for ${tx.title}`}
-                              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 outline-none focus:border-emerald-500"
-                            >
-                              {rowCategoryOptions.map((cat) => (
-                                <option key={cat} value={cat}>
-                                  {cat}
-                                </option>
-                              ))}
-                            </select>
-                            <CategoryBadge
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${palette.bg} ${palette.text}`}
+                          >
+                            <CategoryIcon
                               category={tx.category}
-                              categorizationMethod={tx.categorizationMethod}
-                              showMethod
+                              type={tx.type}
+                              className="h-3.5 w-3.5"
                             />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-bold text-[#101D35] dark:text-white">
+                                {tx.title}
+                              </span>
+                              {tx.source === 'demo' && (
+                                <span className="shrink-0 rounded bg-[#FFF7DC] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#9E6E00]">
+                                  Demo
+                                </span>
+                              )}
+                              {(tx.source === 'CSV' || tx.source === 'SMS') && (
+                                <span className="shrink-0 rounded bg-[#EAF4FF] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#1565B8]">
+                                  {tx.source}
+                                </span>
+                              )}
+                            </div>
+                            {tx.description && tx.description !== tx.title && (
+                              <p className="mt-0.5 truncate text-xs text-[#607080] dark:text-[#8EB0A3]">
+                                {tx.description}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="whitespace-nowrap px-5 py-3.5 text-xs font-medium text-slate-600">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={tx.category}
+                            onChange={(e) =>
+                              handleInlineCategoryChange(
+                                tx,
+                                e.target.value as TransactionCategory
+                              )
+                            }
+                            aria-label={`Change category for ${tx.title}`}
+                            className="rounded-lg border border-[#DCEAE2] bg-white px-2 py-1 text-xs font-semibold text-[#23364A] outline-none focus:border-[#079B78] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                          >
+                            {rowCategoryOptions.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+                          <CategoryBadge
+                            category={tx.category}
+                            categorizationMethod={tx.categorizationMethod}
+                            showMethod
+                          />
+                        </div>
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-3.5 text-xs font-semibold text-[#607080] dark:text-[#8EB0A3]">
                         {tx.paymentMethod}
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-3.5 text-right">
                         <span
-                          className={`text-sm font-bold tabular-nums ${
-                            isIncome ? 'text-emerald-600' : 'text-slate-900'
+                          className={`text-sm font-extrabold tabular-nums ${
+                            isIncome ? 'text-[#049B70]' : 'text-[#F04450]'
                           }`}
                         >
                           {isIncome ? '+' : '-'}
@@ -416,7 +455,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                             type="button"
                             onClick={() => onEditTransaction(tx)}
                             aria-label={`Edit ${tx.title}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                            className="rounded-lg p-1.5 text-[#607080] transition-colors hover:bg-[#E8F8F1] hover:text-[#00866A] dark:text-[#8EB0A3] dark:hover:bg-[#16372F]"
                           >
                             <Edit2 className="h-4 w-4" />
                           </button>
@@ -424,7 +463,7 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                             type="button"
                             onClick={() => setDeletingTx(tx)}
                             aria-label={`Delete ${tx.title}`}
-                            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                            className="rounded-lg p-1.5 text-[#607080] transition-colors hover:bg-[#FDECEF] hover:text-[#F04450] dark:text-[#8EB0A3] dark:hover:bg-[#3A171C]"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

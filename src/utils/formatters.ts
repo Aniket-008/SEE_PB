@@ -29,7 +29,8 @@ export function formatCompactINR(amount: number): string {
     return `${prefix}${(abs / 100000).toFixed(1)}L`;
   }
   if (abs >= 1000) {
-    return `${prefix}${(abs / 1000).toFixed(1)}K`;
+    const k = abs / 1000;
+    return `${prefix}${Number.isInteger(k) ? k : k.toFixed(1)}k`;
   }
   return `${prefix}${Math.round(abs)}`;
 }
@@ -37,6 +38,19 @@ export function formatCompactINR(amount: number): string {
 export function formatDateDisplay(isoDate: string): string {
   const parsed = parseISO(isoDate);
   if (!isValid(parsed)) return isoDate;
+  return format(parsed, 'dd MMM yyyy');
+}
+
+export function formatDateTimeDisplay(isoDate: string, createdAt?: string): string {
+  const parsed = parseISO(isoDate);
+  if (!isValid(parsed)) return isoDate;
+  const datePart = format(parsed, 'dd MMM');
+  if (createdAt) {
+    const timeParsed = new Date(createdAt);
+    if (!Number.isNaN(timeParsed.getTime())) {
+      return `${datePart}, ${format(timeParsed, 'h:mm a')}`;
+    }
+  }
   return format(parsed, 'dd MMM yyyy');
 }
 
@@ -66,93 +80,93 @@ export function generateId(prefix = 'tx'): string {
 
 export const CATEGORY_META: Record<TransactionCategory, CategoryMeta> = {
   'Food & Dining': {
-    color: '#10b981', // emerald-500
-    bgColor: 'bg-emerald-50',
-    textColor: 'text-emerald-700',
-    borderColor: 'border-emerald-200',
-  },
-  Transportation: {
-    color: '#0ea5e9', // sky-500
-    bgColor: 'bg-sky-50',
-    textColor: 'text-sky-700',
-    borderColor: 'border-sky-200',
+    color: '#FFA32A',
+    bgColor: 'bg-[#FFF4E5]',
+    textColor: 'text-[#B86300]',
+    borderColor: 'border-[#FFE0B5]',
   },
   Shopping: {
-    color: '#8b5cf6', // violet-500
-    bgColor: 'bg-violet-50',
-    textColor: 'text-violet-700',
-    borderColor: 'border-violet-200',
+    color: '#3195F2',
+    bgColor: 'bg-[#EAF4FF]',
+    textColor: 'text-[#1565B8]',
+    borderColor: 'border-[#CBE3FD]',
   },
-  Entertainment: {
-    color: '#f59e0b', // amber-500
-    bgColor: 'bg-amber-50',
-    textColor: 'text-amber-700',
-    borderColor: 'border-amber-200',
+  Transportation: {
+    color: '#8959D8',
+    bgColor: 'bg-[#F3EEFF]',
+    textColor: 'text-[#6236B2]',
+    borderColor: 'border-[#DFD1FC]',
   },
   'Bills & Utilities': {
-    color: '#ef4444', // red-500
-    bgColor: 'bg-red-50',
-    textColor: 'text-red-700',
-    borderColor: 'border-red-200',
+    color: '#35B89A',
+    bgColor: 'bg-[#E8F8F1]',
+    textColor: 'text-[#00866A]',
+    borderColor: 'border-[#C8ECE0]',
+  },
+  Entertainment: {
+    color: '#FFC343',
+    bgColor: 'bg-[#FFF8E2]',
+    textColor: 'text-[#9E6E00]',
+    borderColor: 'border-[#FDE8AE]',
+  },
+  Others: {
+    color: '#B6C1CA',
+    bgColor: 'bg-[#F2F5F7]',
+    textColor: 'text-[#4F6070]',
+    borderColor: 'border-[#DCE3E8]',
   },
   Education: {
-    color: '#3b82f6', // blue-500
-    bgColor: 'bg-blue-50',
-    textColor: 'text-blue-700',
-    borderColor: 'border-blue-200',
+    color: '#3195F2',
+    bgColor: 'bg-[#EAF4FF]',
+    textColor: 'text-[#1565B8]',
+    borderColor: 'border-[#CBE3FD]',
   },
   Healthcare: {
-    color: '#ec4899', // pink-500
-    bgColor: 'bg-pink-50',
-    textColor: 'text-pink-700',
-    borderColor: 'border-pink-200',
+    color: '#F04450',
+    bgColor: 'bg-[#FDECEF]',
+    textColor: 'text-[#B92430]',
+    borderColor: 'border-[#FACCD2]',
   },
   Travel: {
-    color: '#14b8a6', // teal-500
-    bgColor: 'bg-teal-50',
-    textColor: 'text-teal-700',
-    borderColor: 'border-teal-200',
+    color: '#13A984',
+    bgColor: 'bg-[#E8F8F1]',
+    textColor: 'text-[#00866A]',
+    borderColor: 'border-[#C8ECE0]',
   },
   Groceries: {
-    color: '#84cc16', // lime-500
-    bgColor: 'bg-lime-50',
-    textColor: 'text-lime-700',
-    borderColor: 'border-lime-200',
-  },
-  Other: {
-    color: '#64748b', // slate-500
-    bgColor: 'bg-slate-100',
-    textColor: 'text-slate-700',
-    borderColor: 'border-slate-200',
+    color: '#35B89A',
+    bgColor: 'bg-[#E8F8F1]',
+    textColor: 'text-[#079B78]',
+    borderColor: 'border-[#C8ECE0]',
   },
   Uncategorized: {
-    color: '#94a3b8', // slate-400
-    bgColor: 'bg-slate-100',
-    textColor: 'text-slate-600',
-    borderColor: 'border-slate-300',
+    color: '#B6C1CA',
+    bgColor: 'bg-[#F2F5F7]',
+    textColor: 'text-[#607080]',
+    borderColor: 'border-[#DCE3E8]',
   },
   'Salary & Stipend': {
-    color: '#059669',
-    bgColor: 'bg-emerald-50',
-    textColor: 'text-emerald-700',
-    borderColor: 'border-emerald-200',
+    color: '#049B70',
+    bgColor: 'bg-[#E8F8F1]',
+    textColor: 'text-[#049B70]',
+    borderColor: 'border-[#C8ECE0]',
   },
   'Freelance & Allowance': {
-    color: '#0d9488',
-    bgColor: 'bg-teal-50',
-    textColor: 'text-teal-700',
-    borderColor: 'border-teal-200',
+    color: '#079B78',
+    bgColor: 'bg-[#DDF5EB]',
+    textColor: 'text-[#00866A]',
+    borderColor: 'border-[#C2EBDA]',
   },
   'Cashback & Refunds': {
-    color: '#16a34a',
-    bgColor: 'bg-green-50',
-    textColor: 'text-green-700',
-    borderColor: 'border-green-200',
+    color: '#13A984',
+    bgColor: 'bg-[#E8F8F1]',
+    textColor: 'text-[#079B78]',
+    borderColor: 'border-[#C8ECE0]',
   },
   'Other Income': {
-    color: '#0284c7',
-    bgColor: 'bg-sky-50',
-    textColor: 'text-sky-700',
-    borderColor: 'border-sky-200',
+    color: '#3195F2',
+    bgColor: 'bg-[#EAF4FF]',
+    textColor: 'text-[#1565B8]',
+    borderColor: 'border-[#CBE3FD]',
   },
 };

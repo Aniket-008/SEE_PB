@@ -10,16 +10,22 @@ import { createDemoBudgets, createDemoTransactions } from '../utils/demoData';
 import { generateId } from '../utils/formatters';
 
 const STORAGE_KEYS = {
-  TRANSACTIONS: 'spendsense_transactions_v1',
-  BUDGETS: 'spendsense_budgets_v1',
-  SETTINGS: 'spendsense_settings_v1',
-  INITIALIZED: 'spendsense_initialized_v1',
+  TRANSACTIONS: 'spendsense_transactions_v2',
+  BUDGETS: 'spendsense_budgets_v2',
+  SETTINGS: 'spendsense_settings_v2',
+  INITIALIZED: 'spendsense_initialized_v2',
+  LEGACY_TRANSACTIONS: 'spendsense_transactions_v1',
+  LEGACY_BUDGETS: 'spendsense_budgets_v1',
+  LEGACY_SETTINGS: 'spendsense_settings_v1',
+  LEGACY_INITIALIZED: 'spendsense_initialized_v1',
 } as const;
 
 const DEFAULT_SETTINGS: UserSettings = {
   displayName: 'Aarav Sharma',
+  email: 'aarav.sharma@spendsense.in',
   currency: 'INR',
-  monthlyBudgetPreference: 18000,
+  monthlyBudgetPreference: 25000,
+  theme: 'light',
 };
 
 export interface ToastMessage {
@@ -34,10 +40,12 @@ interface FinanceContextValue {
   settings: UserSettings;
   selectedMonth: string;
   activePage: PageId;
+  globalSearchQuery: string;
   hasDemoData: boolean;
   toasts: ToastMessage[];
   setSelectedMonth: (month: string) => void;
   setActivePage: (page: PageId) => void;
+  setGlobalSearchQuery: (query: string) => void;
   addTransaction: (
     tx: Omit<Transaction, 'id' | 'createdAt'>
   ) => Transaction;
@@ -53,6 +61,7 @@ interface FinanceContextValue {
   deleteBudget: (id: string) => void;
   copyBudgetsFromPreviousMonth: (fromMonth: string, toMonth: string) => number;
   updateSettings: (updates: Partial<UserSettings>) => void;
+  toggleTheme: () => void;
   loadDemoData: () => void;
   clearDemoData: () => void;
   clearAllData: () => void;
@@ -78,19 +87,42 @@ function getInitialState(): {
   settings: UserSettings;
 } {
   const currentMonth = format(new Date(), 'yyyy-MM');
-  const initialized = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
+  const initializedV2 = localStorage.getItem(STORAGE_KEYS.INITIALIZED);
 
-  if (!initialized) {
+  if (!initializedV2) {
+    // Migrate user-created records from v1 if present, while upgrading demo data to v2 calibrated dataset
+    const legacyInit = localStorage.getItem(STORAGE_KEYS.LEGACY_INITIALIZED);
+    const legacyTxs = legacyInit
+      ? readStorage<Transaction[]>(STORAGE_KEYS.LEGACY_TRANSACTIONS, [])
+      : [];
+    const nonDemoLegacy = legacyTxs.filter((t) => t.source !== 'demo');
+    const legacySettings = legacyInit
+      ? readStorage<Partial<UserSettings>>(STORAGE_KEYS.LEGACY_SETTINGS, {})
+      : {};
+
     const demoTransactions = createDemoTransactions();
     const demoBudgets = createDemoBudgets(currentMonth);
-    localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(demoTransactions));
+
+    const initialTxs =
+      nonDemoLegacy.length > 0
+        ? [...nonDemoLegacy, ...demoTransactions]
+        : demoTransactions;
+
+    const initialSettings: UserSettings = {
+      ...DEFAULT_SETTINGS,
+      ...legacySettings,
+      monthlyBudgetPreference: 25000,
+    };
+
+    localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(initialTxs));
     localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(demoBudgets));
-    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
+    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(initialSettings));
     localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
+
     return {
-      transactions: demoTransactions,
+      transactions: initialTxs,
       budgets: demoBudgets,
-      settings: DEFAULT_SETTINGS,
+      settings: initialSettings,
     };
   }
 
@@ -115,7 +147,17 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
     format(new Date(), 'yyyy-MM')
   );
   const [activePage, setActivePage] = useState<PageId>('dashboard');
+  const [globalSearchQuery, setGlobalSearchQuery] = useState<string>('');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [settings.theme]);
 
   useEffect(() => {
     try {
@@ -260,6 +302,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
     setSettings((prev) => ({ ...prev, ...updates }));
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    setSettings((prev) => ({
+      ...prev,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
+  }, []);
+
   const loadDemoData = useCallback(() => {
     const currentMonth = format(new Date(), 'yyyy-MM');
     const demoTxs = createDemoTransactions();
@@ -280,6 +329,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
       ];
       return [...otherMonths, ...mergedCurrent];
     });
+    setSettings((prev) => ({ ...prev, monthlyBudgetPreference: 25000 }));
     localStorage.setItem(STORAGE_KEYS.INITIALIZED, 'true');
   }, []);
 
@@ -304,10 +354,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
     settings,
     selectedMonth,
     activePage,
+    globalSearchQuery,
     hasDemoData,
     toasts,
     setSelectedMonth,
     setActivePage,
+    setGlobalSearchQuery,
     addTransaction,
     addTransactionsBatch,
     updateTransaction,
@@ -316,6 +368,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({
     deleteBudget,
     copyBudgetsFromPreviousMonth,
     updateSettings,
+    toggleTheme,
     loadDemoData,
     clearDemoData,
     clearAllData,

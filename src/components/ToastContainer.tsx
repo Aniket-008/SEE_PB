@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2, Info, X, AlertTriangle } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 
 export const ToastContainer: React.FC = () => {
@@ -14,10 +14,13 @@ export const ToastContainer: React.FC = () => {
     >
       {toasts.map((toast) => {
         const styles = {
-          success: 'border-emerald-200 bg-white text-slate-900',
-          error: 'border-red-200 bg-white text-slate-900',
-          warning: 'border-amber-200 bg-white text-slate-900',
-          info: 'border-sky-200 bg-white text-slate-900',
+          success:
+            'border-[#C2EBDA] bg-white text-[#101D35] dark:border-[#1E5446] dark:bg-[#0E2922] dark:text-white',
+          error:
+            'border-[#FACCD2] bg-white text-[#101D35] dark:border-[#5C2229] dark:bg-[#0E2922] dark:text-white',
+          warning:
+            'border-[#FFE0B5] bg-white text-[#101D35] dark:border-[#5C4118] dark:bg-[#0E2922] dark:text-white',
+          info: 'border-[#CBE3FD] bg-white text-[#101D35] dark:border-[#1D4063] dark:bg-[#0E2922] dark:text-white',
         }[toast.type];
 
         const Icon = {
@@ -28,24 +31,26 @@ export const ToastContainer: React.FC = () => {
         }[toast.type];
 
         const iconColor = {
-          success: 'text-emerald-600',
-          error: 'text-red-600',
-          warning: 'text-amber-600',
-          info: 'text-sky-600',
+          success: 'text-[#049B70]',
+          error: 'text-[#F04450]',
+          warning: 'text-[#FFA32A]',
+          info: 'text-[#3195F2]',
         }[toast.type];
 
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border p-3.5 shadow-lg ${styles}`}
+            className={`pointer-events-auto flex items-start gap-3 rounded-2xl border p-3.5 shadow-xl ${styles}`}
           >
             <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
-            <p className="flex-1 text-sm font-medium text-slate-800">{toast.message}</p>
+            <p className="flex-1 text-xs font-semibold leading-relaxed">
+              {toast.message}
+            </p>
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}
               aria-label="Dismiss notification"
-              className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-lg p-0.5 text-[#607080] hover:bg-[#F3F8F5] hover:text-[#101D35] dark:text-[#8EB0A3] dark:hover:bg-[#16372F]"
             >
               <X className="h-3.5 w-3.5" />
             </button>

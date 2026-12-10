@@ -8,6 +8,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { CategoryIcon, getCategoryIconPalette } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { MonthSelector } from '../components/MonthSelector';
 import { useFinance } from '../context/FinanceContext';
@@ -15,6 +16,7 @@ import { Budget, EXPENSE_CATEGORIES } from '../types/finance';
 import {
   getBudgetProgressList,
   getPreviousMonthKey,
+  getSmartAlerts,
 } from '../utils/analytics';
 import { formatINR, formatMonthLabel } from '../utils/formatters';
 
@@ -22,6 +24,7 @@ export const BudgetsPage: React.FC = () => {
   const {
     transactions,
     budgets,
+    settings,
     selectedMonth,
     setSelectedMonth,
     upsertBudget,
@@ -40,6 +43,17 @@ export const BudgetsPage: React.FC = () => {
   const progressList = useMemo(
     () => getBudgetProgressList(transactions, budgets, selectedMonth),
     [transactions, budgets, selectedMonth]
+  );
+
+  const smartAlerts = useMemo(
+    () =>
+      getSmartAlerts(
+        transactions,
+        budgets,
+        selectedMonth,
+        settings.monthlyBudgetPreference
+      ),
+    [transactions, budgets, selectedMonth, settings.monthlyBudgetPreference]
   );
 
   const prevMonthKey = useMemo(
@@ -119,16 +133,20 @@ export const BudgetsPage: React.FC = () => {
     (p) => p.budget.category === 'Overall'
   );
 
+  const categoryBudgetItems = progressList.filter(
+    (p) => p.budget.category !== 'Overall'
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header & Month Picker */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Monthly Budgets — {formatMonthLabel(selectedMonth)}
-          </h2>
-          <p className="text-xs text-slate-500">
-            Set overall and category limits. Alerts trigger automatically at 80% and 100%.
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#101D35] dark:text-white">
+            Monthly Budgets
+          </h1>
+          <p className="mt-0.5 text-[13px] font-medium text-[#607080] dark:text-[#8EB0A3]">
+            Set overall and category limits for {formatMonthLabel(selectedMonth)}. Alerts trigger at 80% and 100%.
           </p>
         </div>
 
@@ -137,9 +155,9 @@ export const BudgetsPage: React.FC = () => {
             <button
               type="button"
               onClick={handleCopyPrevious}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DCEAE2] bg-white px-3.5 text-xs font-semibold text-[#23364A] shadow-2xs transition-colors hover:bg-[#E8F8F1] dark:border-[#1C4238] dark:bg-[#0E2922] dark:text-[#D2E5DD]"
             >
-              <Copy className="h-3.5 w-3.5 text-emerald-600" />
+              <Copy className="h-3.5 w-3.5 text-[#00866A] dark:text-[#13A984]" />
               Copy from {formatMonthLabel(prevMonthKey, true)}
             </button>
           )}
@@ -147,9 +165,114 @@ export const BudgetsPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Overspending Alerts */}
+      {smartAlerts.length > 0 && (
+        <div className="space-y-2.5">
+          {smartAlerts.map((alert) => {
+            const isDanger = alert.severity === 'danger';
+            return (
+              <div
+                key={alert.id}
+                role="alert"
+                className={`flex items-start gap-3 rounded-2xl border p-4 ${
+                  isDanger
+                    ? 'border-[#FACCD2] bg-[#FDECEF]/80 text-[#911C26] dark:border-[#5C2229] dark:bg-[#3A171C]/70 dark:text-[#FFB3B9]'
+                    : 'border-[#FFE0B5] bg-[#FFF4E5]/80 text-[#8B4D00] dark:border-[#5C4118] dark:bg-[#3A2810]/70 dark:text-[#FFD685]'
+                }`}
+              >
+                {isDanger ? (
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#F04450]" />
+                ) : (
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#FFA32A]" />
+                )}
+                <div>
+                  <p className="text-sm font-bold">{alert.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed opacity-90">
+                    {alert.message}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Overall Monthly Budget Highlight Card */}
+      {overallBudgetItem && (
+        <section className="ss-card rounded-[20px] border-[#C2EBDA] p-5 dark:border-[#1E5446]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#E8F8F1] text-[#00866A] dark:bg-[#123B31] dark:text-[#66E3C2]">
+                <CategoryIcon category="Overall" className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-base font-bold text-[#101D35] dark:text-white">
+                    Overall Monthly Budget
+                  </h2>
+                  <span className="rounded-full bg-[#E8F8F1] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#00866A] dark:bg-[#123B31] dark:text-[#66E3C2]">
+                    Master Target
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[#607080] tabular-nums dark:text-[#8EB0A3]">
+                  Spent {formatINR(overallBudgetItem.spent)} of{' '}
+                  {formatINR(overallBudgetItem.budget.monthlyLimit)} • Remaining:{' '}
+                  <strong
+                    className={
+                      overallBudgetItem.remaining < 0
+                        ? 'text-[#F04450]'
+                        : 'text-[#049B70]'
+                    }
+                  >
+                    {formatINR(overallBudgetItem.remaining)}
+                  </strong>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`text-lg font-extrabold tabular-nums ${
+                  overallBudgetItem.status === 'exceeded'
+                    ? 'text-[#F04450]'
+                    : overallBudgetItem.status === 'warning'
+                    ? 'text-[#FFA32A]'
+                    : 'text-[#049B70]'
+                }`}
+              >
+                {overallBudgetItem.percentage.toFixed(1)}%
+              </span>
+              <button
+                type="button"
+                onClick={() => handleStartEdit(overallBudgetItem.budget)}
+                aria-label="Edit Overall budget"
+                className="rounded-lg p-1.5 text-[#607080] hover:bg-[#E8F8F1] hover:text-[#00866A] dark:text-[#8EB0A3]"
+              >
+                <Edit2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-[#EDF5F0] dark:bg-[#16372F]">
+            <div
+              className={`h-full rounded-full transition-all duration-300 ${
+                overallBudgetItem.status === 'exceeded'
+                  ? 'bg-[#F04450]'
+                  : overallBudgetItem.status === 'warning'
+                  ? 'bg-[#FFA32A]'
+                  : 'bg-[#079B78]'
+              }`}
+              style={{
+                width: `${Math.min(100, Math.max(0, overallBudgetItem.percentage))}%`,
+              }}
+            />
+          </div>
+        </section>
+      )}
+
       {/* Add / Edit Budget Form */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-        <h3 className="text-sm font-semibold text-slate-900">
+      <div className="ss-card rounded-[20px] p-5">
+        <h3 className="font-display text-sm font-bold text-[#101D35] dark:text-white">
           {editingBudgetId ? 'Edit Budget Limit' : 'Set Monthly or Category Budget'}
         </h3>
         <form
@@ -160,7 +283,7 @@ export const BudgetsPage: React.FC = () => {
           <div className="sm:col-span-5">
             <label
               htmlFor="budget-category"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#607080] dark:text-[#8EB0A3]"
             >
               Budget Target
             </label>
@@ -169,7 +292,7 @@ export const BudgetsPage: React.FC = () => {
               value={category}
               onChange={(e) => setCategory(e.target.value as Budget['category'])}
               disabled={Boolean(editingBudgetId)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 disabled:bg-slate-50 disabled:text-slate-500"
+              className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3.5 py-2.5 text-sm text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] disabled:bg-[#F3F8F5] disabled:text-[#607080] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             >
               <option value="Overall">Monthly Overall Budget</option>
               {EXPENSE_CATEGORIES.map((cat) => (
@@ -183,12 +306,12 @@ export const BudgetsPage: React.FC = () => {
           <div className="sm:col-span-4">
             <label
               htmlFor="budget-limit"
-              className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+              className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-[#607080] dark:text-[#8EB0A3]"
             >
               Monthly Limit (₹)
             </label>
             <div className="relative">
-              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-semibold text-slate-500">
+              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-bold text-[#607080]">
                 ₹
               </span>
               <input
@@ -201,8 +324,8 @@ export const BudgetsPage: React.FC = () => {
                   setMonthlyLimit(e.target.value);
                   if (formError) setFormError('');
                 }}
-                placeholder="e.g., 2000"
-                className="w-full rounded-xl border border-slate-200 py-2.5 pr-3.5 pl-8 text-sm font-medium tabular-nums text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                placeholder="e.g., 5000"
+                className="w-full rounded-xl border border-[#DCEAE2] bg-white py-2.5 pr-3.5 pl-8 text-sm font-semibold tabular-nums text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
               />
             </div>
           </div>
@@ -210,7 +333,7 @@ export const BudgetsPage: React.FC = () => {
           <div className="flex items-center gap-2 sm:col-span-3">
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#079B78]"
             >
               <Plus className="h-4 w-4" />
               {editingBudgetId ? 'Update' : 'Save Budget'}
@@ -219,7 +342,7 @@ export const BudgetsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={handleCancelEdit}
-                className="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                className="rounded-xl border border-[#DCEAE2] px-3 py-2.5 text-sm font-semibold text-[#607080] hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:text-[#8EB0A3]"
               >
                 Cancel
               </button>
@@ -227,17 +350,17 @@ export const BudgetsPage: React.FC = () => {
           </div>
         </form>
         {formError && (
-          <p className="mt-2 text-xs font-medium text-red-600">{formError}</p>
+          <p className="mt-2 text-xs font-medium text-[#F04450]">{formError}</p>
         )}
 
         {overallBudgetItem && totalCategoryAllocated > 0 && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-[#607080] dark:text-[#8EB0A3]">
             Total allocated across category budgets:{' '}
-            <strong className="text-slate-800 tabular-nums">
+            <strong className="text-[#101D35] tabular-nums dark:text-white">
               {formatINR(totalCategoryAllocated)}
             </strong>{' '}
             (Monthly Overall target:{' '}
-            <strong className="text-slate-800 tabular-nums">
+            <strong className="text-[#101D35] tabular-nums dark:text-white">
               {formatINR(overallBudgetItem.budget.monthlyLimit)}
             </strong>
             )
@@ -245,57 +368,57 @@ export const BudgetsPage: React.FC = () => {
         )}
       </div>
 
-      {/* Budgets List */}
-      {progressList.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-          <p className="text-sm font-semibold text-slate-800">
-            No budgets set for {formatMonthLabel(selectedMonth)}
+      {/* Category Budgets Grid */}
+      {categoryBudgetItems.length === 0 ? (
+        <div className="ss-card rounded-[20px] border-dashed p-12 text-center">
+          <p className="text-sm font-bold text-[#101D35] dark:text-white">
+            No category budgets set for {formatMonthLabel(selectedMonth)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Use the form above to add a monthly overall budget or category limits like Food & Dining (₹4,000).
+          <p className="mt-1 text-xs text-[#607080] dark:text-[#8EB0A3]">
+            Use the form above to add category limits like Food &amp; Dining (₹7,000).
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {progressList.map((item) => {
-            const isOverall = item.budget.category === 'Overall';
+          {categoryBudgetItems.map((item) => {
             const isExceeded = item.status === 'exceeded';
             const isWarning = item.status === 'warning';
             const barColor = isExceeded
-              ? 'bg-red-500'
+              ? 'bg-[#F04450]'
+              : item.percentage >= 85
+              ? 'bg-[#FFA32A]'
               : isWarning
-              ? 'bg-amber-500'
-              : 'bg-emerald-500';
+              ? 'bg-[#FFC343]'
+              : 'bg-[#079B78]';
             const clampedWidth = Math.min(100, Math.max(0, item.percentage));
+            const palette = getCategoryIconPalette(item.budget.category);
 
             return (
               <div
                 key={item.budget.id}
-                className={`rounded-2xl border bg-white p-5 shadow-xs ${
+                className={`ss-card rounded-[20px] p-5 ${
                   isExceeded
-                    ? 'border-red-200'
+                    ? 'border-[#FACCD2] dark:border-[#5C2229]'
                     : isWarning
-                    ? 'border-amber-200'
-                    : isOverall
-                    ? 'border-emerald-200'
-                    : 'border-slate-200/80'
+                    ? 'border-[#FFE0B5] dark:border-[#5C4118]'
+                    : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="text-base font-semibold text-slate-900">
-                        {isOverall ? 'Monthly Overall Budget' : item.budget.category}
-                      </h4>
-                      {isOverall && (
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">
-                          Overall
-                        </span>
-                      )}
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${palette.bg} ${palette.text}`}
+                    >
+                      <CategoryIcon category={item.budget.category} className="h-4.5 w-4.5" />
                     </div>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      Limit: {formatINR(item.budget.monthlyLimit)}
-                    </p>
+                    <div>
+                      <h4 className="font-display text-base font-bold text-[#101D35] dark:text-white">
+                        {item.budget.category}
+                      </h4>
+                      <p className="mt-0.5 text-xs text-[#607080] tabular-nums dark:text-[#8EB0A3]">
+                        Limit: {formatINR(item.budget.monthlyLimit)}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-1">
@@ -303,7 +426,7 @@ export const BudgetsPage: React.FC = () => {
                       type="button"
                       onClick={() => handleStartEdit(item.budget)}
                       aria-label={`Edit ${item.budget.category} budget`}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      className="rounded-lg p-1.5 text-[#607080] hover:bg-[#E8F8F1] hover:text-[#00866A] dark:text-[#8EB0A3]"
                     >
                       <Edit2 className="h-4 w-4" />
                     </button>
@@ -311,7 +434,7 @@ export const BudgetsPage: React.FC = () => {
                       type="button"
                       onClick={() => setDeletingBudget(item.budget)}
                       aria-label={`Delete ${item.budget.category} budget`}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="rounded-lg p-1.5 text-[#607080] hover:bg-[#FDECEF] hover:text-[#F04450] dark:text-[#8EB0A3]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -321,22 +444,25 @@ export const BudgetsPage: React.FC = () => {
                 {/* Progress Bar */}
                 <div className="mt-4">
                   <div className="mb-1.5 flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-600 tabular-nums">
-                      Spent: <strong className="text-slate-900">{formatINR(item.spent)}</strong>
+                    <span className="font-medium text-[#607080] tabular-nums dark:text-[#8EB0A3]">
+                      Spent:{' '}
+                      <strong className="text-[#101D35] dark:text-white">
+                        {formatINR(item.spent)}
+                      </strong>
                     </span>
                     <span
                       className={`font-bold tabular-nums ${
                         isExceeded
-                          ? 'text-red-600'
+                          ? 'text-[#F04450]'
                           : isWarning
-                          ? 'text-amber-600'
-                          : 'text-emerald-700'
+                          ? 'text-[#E07A00]'
+                          : 'text-[#049B70]'
                       }`}
                     >
                       {item.percentage.toFixed(1)}%
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#EDF5F0] dark:bg-[#16372F]">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${barColor}`}
                       style={{ width: `${clampedWidth}%` }}
@@ -347,25 +473,23 @@ export const BudgetsPage: React.FC = () => {
                 {/* Status Footer */}
                 <div className="mt-3.5 flex items-center justify-between gap-2 text-xs">
                   {isExceeded ? (
-                    <div className="flex items-center gap-1.5 font-semibold text-red-600">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#F04450]">
                       <AlertCircle className="h-4 w-4 shrink-0" />
                       <span>
                         Budget exceeded by {formatINR(Math.abs(item.remaining))}
                       </span>
                     </div>
                   ) : isWarning ? (
-                    <div className="flex items-center gap-1.5 font-semibold text-amber-600">
-                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                    <div className="flex items-center gap-1.5 font-semibold text-[#E07A00]">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-[#FFA32A]" />
                       <span>
-                        Warning: {formatINR(item.remaining)} remaining
+                        Approaching limit: {formatINR(item.remaining)} remaining
                       </span>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 font-medium text-emerald-700">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#049B70]">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      <span>
-                        Normal: {formatINR(item.remaining)} remaining
-                      </span>
+                      <span>On track: {formatINR(item.remaining)} remaining</span>
                     </div>
                   )}
                 </div>

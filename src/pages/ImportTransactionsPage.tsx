@@ -35,8 +35,6 @@ import { isDuplicateTransaction } from '../utils/dateAndAmount';
 import { formatDateDisplay, formatINR, generateId } from '../utils/formatters';
 import { ParsedSmsDraft, parseMultipleSms } from '../utils/smsParser';
 
-type ImportTab = 'csv' | 'sms';
-
 const SAMPLE_CSV_CONTENT = `Txn Date,Narration,Debit,Credit,Payment Mode
 10-12-2026,UPI/ZOMATO/9918231 Dinner Order,325.00,,UPI
 09-12-2026,UPI/UBER/8841201 Airport Cab,480.00,,UPI
@@ -56,8 +54,6 @@ const SAMPLE_SMS_MESSAGES = [
 export const ImportTransactionsPage: React.FC = () => {
   const { transactions, addTransactionsBatch, showToast, setActivePage } =
     useFinance();
-
-  const [activeTab, setActiveTab] = useState<ImportTab>('csv');
 
   // --- CSV State ---
   const [csvFileName, setCsvFileName] = useState('');
@@ -80,7 +76,6 @@ export const ImportTransactionsPage: React.FC = () => {
   const [smsDrafts, setSmsDrafts] = useState<ParsedSmsDraft[]>([]);
   const [smsSavedCount, setSmsSavedCount] = useState<number | null>(null);
 
-  // Compute CSV Preview
   const csvSummary = useMemo(() => {
     if (!mapping || csvRawRows.length === 0) return null;
     const result = processCsvRows(csvRawRows, mapping, transactions);
@@ -168,7 +163,6 @@ export const ImportTransactionsPage: React.FC = () => {
     });
   };
 
-  // --- SMS Handlers ---
   const handleParseSms = () => {
     setSmsSavedCount(null);
     if (!smsInput.trim()) {
@@ -271,7 +265,6 @@ export const ImportTransactionsPage: React.FC = () => {
         }.`,
         'success'
       );
-      // Remove saved drafts from list
       const savedTexts = new Set(candidates.map((c) => c.description));
       setSmsDrafts((prev) => prev.filter((d) => !savedTexts.has(d.rawText)));
     } else if (skippedDups > 0) {
@@ -283,65 +276,51 @@ export const ImportTransactionsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Privacy & Technical Scope Note */}
-      <div className="flex items-start gap-3 rounded-2xl border border-sky-200/80 bg-sky-50/70 p-4 text-xs text-sky-900">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-        <p className="leading-relaxed">
-          <strong>Local Browser Processing:</strong> Web browsers cannot directly read your private SMS inbox or bank accounts. SpendSense supports{' '}
-          <strong>CSV Bank Statement Upload</strong> and <strong>Paste UPI/Bank SMS</strong>, processing everything locally in your browser without external servers.
+    <div className="space-y-5">
+      {/* Header */}
+      <div>
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#101D35] dark:text-white">
+          Import Statements
+        </h1>
+        <p className="mt-0.5 text-[13px] font-medium text-[#607080] dark:text-[#8EB0A3]">
+          Upload CSV bank statements or paste UPI/bank SMS alerts to preview and import transactions locally.
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
-        <button
-          type="button"
-          onClick={() => setActiveTab('csv')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-            activeTab === 'csv'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <FileSpreadsheet className="h-4 w-4" />
-          Upload CSV Statement
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('sms')}
-          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
-            activeTab === 'sms'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-          }`}
-        >
-          <MessageSquareText className="h-4 w-4" />
-          Paste SMS
-        </button>
+      {/* Privacy & Local Processing Note */}
+      <div className="flex items-start gap-3 rounded-2xl border border-[#C2EBDA] bg-[#E8F8F1] p-4 text-xs text-[#23364A] dark:border-[#1E5446] dark:bg-[#123B31] dark:text-[#D2E5DD]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#00866A] dark:text-[#66E3C2]" />
+        <p className="leading-relaxed">
+          <strong className="text-[#003F35] dark:text-white">Local Browser Processing:</strong> All CSV and SMS parsing runs locally in your browser. Nothing is uploaded to external servers, and duplicates are automatically flagged.
+        </p>
       </div>
 
-      {/* TAB 1: CSV IMPORT */}
-      {activeTab === 'csv' && (
-        <div className="space-y-6">
-          {/* File Upload Card */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Import Bank Statement (CSV)
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Upload any bank or card CSV export. Map columns if needed, review auto-categorization, and skip duplicates automatically.
-                </p>
+      {/* Dual Import Panels: CSV Drag-and-Drop & UPI SMS Parser */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {/* Panel 1: CSV Drag & Drop Upload */}
+        <section className="ss-card flex flex-col justify-between rounded-[20px] p-5">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F8F1] text-[#00866A] dark:bg-[#123B31] dark:text-[#66E3C2]">
+                  <FileSpreadsheet className="h-4.5 w-4.5" />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-bold text-[#101D35] dark:text-white">
+                    CSV Bank Statement Upload
+                  </h2>
+                  <p className="text-xs text-[#607080] dark:text-[#8EB0A3]">
+                    Supports single Amount or Debit / Credit columns
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={handleDownloadSampleCsv}
-                className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#23364A] hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#D2E5DD]"
               >
-                <Download className="h-3.5 w-3.5 text-emerald-600" />
-                Download Sample CSV
+                <Download className="h-3.5 w-3.5 text-[#00866A]" />
+                Sample CSV
               </button>
             </div>
 
@@ -352,18 +331,18 @@ export const ImportTransactionsPage: React.FC = () => {
                 e.preventDefault();
                 handleCsvFileUpload(e.dataTransfer.files?.[0]);
               }}
-              className="mt-5 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center transition-colors hover:border-emerald-400 hover:bg-emerald-50/30"
+              className="mt-4 flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#C2EBDA] bg-[#F7FAF8] px-5 py-9 text-center transition-colors hover:border-[#079B78] hover:bg-[#E8F8F1]/60 dark:border-[#1E5446] dark:bg-[#091E19]"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#DDF5EB] text-[#00866A] dark:bg-[#123B31] dark:text-[#66E3C2]">
                 <Upload className="h-5 w-5" />
               </div>
-              <p className="mt-3 text-sm font-semibold text-slate-800">
+              <p className="mt-3 text-sm font-bold text-[#101D35] dark:text-white">
                 {csvFileName
                   ? `Loaded: ${csvFileName}`
                   : 'Click to upload CSV or drag & drop here'}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Supports .csv files with single Amount or separate Debit / Credit columns
+              <p className="mt-1 text-xs text-[#607080] dark:text-[#8EB0A3]">
+                Preview rows, adjust column mappings, and auto-skip duplicates
               </p>
               <input
                 id="csv-upload-input"
@@ -377,471 +356,31 @@ export const ImportTransactionsPage: React.FC = () => {
             {csvError && (
               <div
                 role="alert"
-                className="mt-4 flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+                className="mt-4 flex items-center gap-2.5 rounded-xl border border-[#FACCD2] bg-[#FDECEF] px-4 py-3 text-xs font-semibold text-[#B92430]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" />
                 <span>{csvError}</span>
               </div>
             )}
           </div>
+        </section>
 
-          {/* Column Mapping */}
-          {mapping && csvHeaders.length > 0 && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Panel 2: UPI / Bank SMS Text Parser */}
+        <section className="ss-card flex flex-col justify-between rounded-[20px] p-5">
+          <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4FF] text-[#3195F2] dark:bg-[#122A42] dark:text-[#5BAEFF]">
+                  <MessageSquareText className="h-4.5 w-4.5" />
+                </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Column Mapping
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Adjust column mappings if your bank uses different header names.
+                  <h2 className="font-display text-base font-bold text-[#101D35] dark:text-white">
+                    UPI / Bank SMS Parser
+                  </h2>
+                  <p className="text-xs text-[#607080] dark:text-[#8EB0A3]">
+                    Paste one or more SMS alerts (one per line)
                   </p>
                 </div>
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setMapping((m) => (m ? { ...m, amountMode: 'single' } : m))
-                    }
-                    className={`rounded-lg px-3 py-1.5 transition-colors ${
-                      mapping.amountMode === 'single'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Single Amount Column
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setMapping((m) =>
-                        m ? { ...m, amountMode: 'debit_credit' } : m
-                      )
-                    }
-                    className={`rounded-lg px-3 py-1.5 transition-colors ${
-                      mapping.amountMode === 'debit_credit'
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600'
-                    }`}
-                  >
-                    Debit / Credit Columns
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Date Column *
-                  </label>
-                  <select
-                    value={mapping.date}
-                    onChange={(e) =>
-                      setMapping({ ...mapping, date: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                  >
-                    <option value="">-- Select Date --</option>
-                    {csvHeaders.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Description / Narration Column *
-                  </label>
-                  <select
-                    value={mapping.description}
-                    onChange={(e) =>
-                      setMapping({ ...mapping, description: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                  >
-                    <option value="">-- Select Description --</option>
-                    {csvHeaders.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Merchant / Title Column (optional)
-                  </label>
-                  <select
-                    value={mapping.title}
-                    onChange={(e) =>
-                      setMapping({ ...mapping, title: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                  >
-                    <option value="">-- Same as Description --</option>
-                    {csvHeaders.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {mapping.amountMode === 'single' ? (
-                  <>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Amount Column *
-                      </label>
-                      <select
-                        value={mapping.amount}
-                        onChange={(e) =>
-                          setMapping({ ...mapping, amount: e.target.value })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                      >
-                        <option value="">-- Select Amount --</option>
-                        {csvHeaders.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Type Column (optional)
-                      </label>
-                      <select
-                        value={mapping.type}
-                        onChange={(e) =>
-                          setMapping({ ...mapping, type: e.target.value })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                      >
-                        <option value="">-- Auto-detect (Dr/Cr) --</option>
-                        {csvHeaders.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Debit / Expense Column *
-                      </label>
-                      <select
-                        value={mapping.debit}
-                        onChange={(e) =>
-                          setMapping({ ...mapping, debit: e.target.value })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                      >
-                        <option value="">-- Select Debit --</option>
-                        {csvHeaders.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-slate-600">
-                        Credit / Income Column *
-                      </label>
-                      <select
-                        value={mapping.credit}
-                        onChange={(e) =>
-                          setMapping({ ...mapping, credit: e.target.value })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                      >
-                        <option value="">-- Select Credit --</option>
-                        {csvHeaders.map((h) => (
-                          <option key={h} value={h}>
-                            {h}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-600">
-                    Payment Method Column (optional)
-                  </label>
-                  <select
-                    value={mapping.paymentMethod}
-                    onChange={(e) =>
-                      setMapping({ ...mapping, paymentMethod: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800"
-                  >
-                    <option value="">-- Infer from narration --</option>
-                    {csvHeaders.map((h) => (
-                      <option key={h} value={h}>
-                        {h}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Import Summary & Preview */}
-          {csvSummary && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                  <span className="text-[11px] font-semibold uppercase text-slate-500">
-                    Total Rows
-                  </span>
-                  <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
-                    {csvSummary.totalRows}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
-                  <span className="text-[11px] font-semibold uppercase text-emerald-700">
-                    Parsed Valid
-                  </span>
-                  <p className="mt-1 text-xl font-bold text-emerald-700 tabular-nums">
-                    {csvSummary.validCount}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3.5">
-                  <span className="text-[11px] font-semibold uppercase text-amber-700">
-                    Duplicates Skipped
-                  </span>
-                  <p className="mt-1 text-xl font-bold text-amber-700 tabular-nums">
-                    {csvSummary.duplicateCount}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-red-200 bg-red-50/50 p-3.5">
-                  <span className="text-[11px] font-semibold uppercase text-red-700">
-                    Invalid Rows
-                  </span>
-                  <p className="mt-1 text-xl font-bold text-red-700 tabular-nums">
-                    {csvSummary.invalidCount}
-                  </p>
-                </div>
-                <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-3.5 sm:col-span-1">
-                  <span className="text-[11px] font-semibold uppercase text-slate-500">
-                    Imported
-                  </span>
-                  <p className="mt-1 text-xl font-bold text-slate-900 tabular-nums">
-                    {lastCsvImportedCount ?? 0}
-                  </p>
-                </div>
-              </div>
-
-              {lastCsvImportedCount !== null && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-                  <div className="flex items-center gap-2 font-medium">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>
-                      Successfully imported {lastCsvImportedCount} transaction
-                      {lastCsvImportedCount > 1 ? 's' : ''}. Duplicates are now marked as skipped.
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActivePage('transactions')}
-                    className="text-xs font-semibold text-emerald-800 underline"
-                  >
-                    View Transactions →
-                  </button>
-                </div>
-              )}
-
-              <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Preview & Review ({csvSummary.rows.length} rows)
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Only checked valid rows will be imported. Invalid or duplicate rows are never imported.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleConfirmCsvImport}
-                    disabled={
-                      csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
-                        .length === 0
-                    }
-                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Import{' '}
-                    {
-                      csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
-                        .length
-                    }{' '}
-                    Selected
-                  </button>
-                </div>
-
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[820px] border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-100 bg-slate-50 font-semibold uppercase tracking-wider text-slate-500">
-                        <th className="px-4 py-3">Include</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3">Date</th>
-                        <th className="px-4 py-3">Merchant & Narration</th>
-                        <th className="px-4 py-3">Category</th>
-                        <th className="px-4 py-3">Method</th>
-                        <th className="px-4 py-3 text-right">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {csvSummary.rows.map((row) => {
-                        const rowCats =
-                          row.type === 'income'
-                            ? [...INCOME_CATEGORIES, 'Uncategorized']
-                            : [...EXPENSE_CATEGORIES, 'Uncategorized'];
-                        return (
-                          <tr
-                            key={row.rowIndex}
-                            className={
-                              row.status === 'invalid'
-                                ? 'bg-red-50/40'
-                                : row.status === 'duplicate'
-                                ? 'bg-amber-50/40'
-                                : 'hover:bg-slate-50'
-                            }
-                          >
-                            <td className="px-4 py-3">
-                              <input
-                                type="checkbox"
-                                checked={row.selected}
-                                disabled={row.status !== 'valid'}
-                                onChange={() => toggleCsvRowSelection(row.rowIndex)}
-                                aria-label={`Select row ${row.rowIndex}`}
-                                className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
-                              />
-                            </td>
-                            <td className="px-4 py-3">
-                              {row.status === 'valid' && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
-                                  Valid
-                                </span>
-                              )}
-                              {row.status === 'duplicate' && (
-                                <div>
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-800">
-                                    Duplicate
-                                  </span>
-                                  <p className="mt-0.5 text-[11px] text-amber-700">
-                                    {row.reason}
-                                  </p>
-                                </div>
-                              )}
-                              {row.status === 'invalid' && (
-                                <div>
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700">
-                                    Invalid
-                                  </span>
-                                  <p className="mt-0.5 text-[11px] text-red-600">
-                                    {row.reason}
-                                  </p>
-                                </div>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-700 tabular-nums">
-                              {row.date ? formatDateDisplay(row.date) : '—'}
-                            </td>
-                            <td className="max-w-xs px-4 py-3">
-                              <p className="truncate font-semibold text-slate-900">
-                                {row.title}
-                              </p>
-                              <p className="truncate text-[11px] text-slate-500">
-                                {row.description}
-                              </p>
-                            </td>
-                            <td className="px-4 py-3">
-                              {row.status === 'valid' ? (
-                                <div className="flex items-center gap-1.5">
-                                  <select
-                                    value={row.category}
-                                    onChange={(e) =>
-                                      setCategoryOverrides((prev) => ({
-                                        ...prev,
-                                        [row.rowIndex]: e.target
-                                          .value as TransactionCategory,
-                                      }))
-                                    }
-                                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800"
-                                  >
-                                    {rowCats.map((cat) => (
-                                      <option key={cat} value={cat}>
-                                        {cat}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <CategoryBadge
-                                    category={row.category}
-                                    categorizationMethod={row.categorizationMethod}
-                                    showMethod
-                                  />
-                                </div>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-slate-600">
-                              {row.paymentMethod}
-                            </td>
-                            <td className="whitespace-nowrap px-4 py-3 text-right font-bold tabular-nums">
-                              {row.amount > 0 ? (
-                                <span
-                                  className={
-                                    row.type === 'income'
-                                      ? 'text-emerald-600'
-                                      : 'text-slate-900'
-                                  }
-                                >
-                                  {row.type === 'income' ? '+' : '-'}
-                                  {formatINR(row.amount)}
-                                </span>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 2: PASTE SMS */}
-      {activeTab === 'sms' && (
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Paste UPI / Bank SMS Messages
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Paste one or multiple SMS messages (one per line). Missing fields are highlighted for manual review and never invented.
-                </p>
               </div>
               <button
                 type="button"
@@ -849,10 +388,10 @@ export const ImportTransactionsPage: React.FC = () => {
                   setSmsInput(SAMPLE_SMS_MESSAGES);
                   setSmsSavedCount(null);
                 }}
-                className="inline-flex items-center gap-1.5 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#23364A] hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#D2E5DD]"
               >
-                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                Load Example SMS Alerts
+                <Sparkles className="h-3.5 w-3.5 text-[#00866A]" />
+                Example SMS
               </button>
             </div>
 
@@ -862,313 +401,752 @@ export const ImportTransactionsPage: React.FC = () => {
               onChange={(e) => setSmsInput(e.target.value)}
               placeholder={`Paste UPI or bank SMS alerts here (one per line), e.g.\nYour A/c XX1234 is debited by Rs.250.00 on 10-12-2026 for UPI payment to Zomato.\nUPI payment of INR 500 to Uber successful.`}
               aria-label="Paste SMS messages"
-              className="mt-4 w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 font-mono text-xs leading-relaxed text-slate-900 outline-none focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+              className="mt-4 w-full rounded-2xl border border-[#DCEAE2] bg-[#F7FAF8] p-3.5 font-mono text-xs leading-relaxed text-[#101D35] outline-none focus:border-[#079B78] focus:bg-white focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
             />
+          </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-slate-500">
-                Supports Indian Rupee formats (Rs., INR, ₹) and common HDFC, SBI, ICICI, Axis, GPay, PhonePe, Paytm alerts.
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] text-[#607080] dark:text-[#8EB0A3]">
+              Missing fields are flagged for review and never guessed.
+            </span>
+            <button
+              type="button"
+              onClick={handleParseSms}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#079B78]"
+            >
+              <MessageSquareText className="h-3.5 w-3.5" />
+              Extract Transactions
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* CSV Column Mapping & Preview */}
+      {mapping && csvHeaders.length > 0 && (
+        <div className="ss-card rounded-[20px] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#101D35] dark:text-white">
+                CSV Column Mapping
+              </h3>
+              <p className="text-xs text-[#607080] dark:text-[#8EB0A3]">
+                Adjust column mappings if your bank uses different header names.
               </p>
+            </div>
+            <div className="inline-flex rounded-xl bg-[#F3F8F5] p-1 text-xs font-semibold dark:bg-[#091E19]">
               <button
                 type="button"
-                onClick={handleParseSms}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                onClick={() =>
+                  setMapping((m) => (m ? { ...m, amountMode: 'single' } : m))
+                }
+                className={`rounded-lg px-3 py-1.5 transition-colors ${
+                  mapping.amountMode === 'single'
+                    ? 'bg-white text-[#101D35] shadow-xs dark:bg-[#123B31] dark:text-white'
+                    : 'text-[#607080]'
+                }`}
               >
-                <MessageSquareText className="h-4 w-4" />
-                Extract Transactions
+                Single Amount Column
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setMapping((m) =>
+                    m ? { ...m, amountMode: 'debit_credit' } : m
+                  )
+                }
+                className={`rounded-lg px-3 py-1.5 transition-colors ${
+                  mapping.amountMode === 'debit_credit'
+                    ? 'bg-white text-[#101D35] shadow-xs dark:bg-[#123B31] dark:text-white'
+                    : 'text-[#607080]'
+                }`}
+              >
+                Debit / Credit Columns
               </button>
             </div>
           </div>
 
-          {smsSavedCount !== null && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-              <div className="flex items-center gap-2 font-medium">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                Date Column *
+              </label>
+              <select
+                value={mapping.date}
+                onChange={(e) => setMapping({ ...mapping, date: e.target.value })}
+                className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+              >
+                <option value="">-- Select Date --</option>
+                {csvHeaders.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                Description / Narration Column *
+              </label>
+              <select
+                value={mapping.description}
+                onChange={(e) =>
+                  setMapping({ ...mapping, description: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+              >
+                <option value="">-- Select Description --</option>
+                {csvHeaders.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                Merchant / Title Column (optional)
+              </label>
+              <select
+                value={mapping.title}
+                onChange={(e) =>
+                  setMapping({ ...mapping, title: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+              >
+                <option value="">-- Same as Description --</option>
+                {csvHeaders.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {mapping.amountMode === 'single' ? (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                    Amount Column *
+                  </label>
+                  <select
+                    value={mapping.amount}
+                    onChange={(e) =>
+                      setMapping({ ...mapping, amount: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                  >
+                    <option value="">-- Select Amount --</option>
+                    {csvHeaders.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                    Type Column (optional)
+                  </label>
+                  <select
+                    value={mapping.type}
+                    onChange={(e) =>
+                      setMapping({ ...mapping, type: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                  >
+                    <option value="">-- Auto-detect (Dr/Cr) --</option>
+                    {csvHeaders.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                    Debit / Expense Column *
+                  </label>
+                  <select
+                    value={mapping.debit}
+                    onChange={(e) =>
+                      setMapping({ ...mapping, debit: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                  >
+                    <option value="">-- Select Debit --</option>
+                    {csvHeaders.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                    Credit / Income Column *
+                  </label>
+                  <select
+                    value={mapping.credit}
+                    onChange={(e) =>
+                      setMapping({ ...mapping, credit: e.target.value })
+                    }
+                    className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                  >
+                    <option value="">-- Select Credit --</option>
+                    {csvHeaders.map((h) => (
+                      <option key={h} value={h}>
+                        {h}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            )}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-[#23364A] dark:text-[#D2E5DD]">
+                Payment Method Column (optional)
+              </label>
+              <select
+                value={mapping.paymentMethod}
+                onChange={(e) =>
+                  setMapping({ ...mapping, paymentMethod: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3 py-2 text-sm text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+              >
+                <option value="">-- Infer from narration --</option>
+                {csvHeaders.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {csvSummary && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="ss-card rounded-2xl p-3.5">
+              <span className="text-[11px] font-bold uppercase text-[#607080]">
+                Total Rows
+              </span>
+              <p className="mt-1 text-xl font-extrabold text-[#101D35] tabular-nums dark:text-white">
+                {csvSummary.totalRows}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#C2EBDA] bg-[#E8F8F1] p-3.5 dark:border-[#1E5446] dark:bg-[#123B31]">
+              <span className="text-[11px] font-bold uppercase text-[#00866A] dark:text-[#66E3C2]">
+                Parsed Valid
+              </span>
+              <p className="mt-1 text-xl font-extrabold text-[#049B70] tabular-nums">
+                {csvSummary.validCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#FFE0B5] bg-[#FFF4E5] p-3.5 dark:border-[#5C4118] dark:bg-[#3A2810]/50">
+              <span className="text-[11px] font-bold uppercase text-[#B86300]">
+                Duplicates Skipped
+              </span>
+              <p className="mt-1 text-xl font-extrabold text-[#FFA32A] tabular-nums">
+                {csvSummary.duplicateCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-[#FACCD2] bg-[#FDECEF] p-3.5 dark:border-[#5C2229] dark:bg-[#3A171C]/50">
+              <span className="text-[11px] font-bold uppercase text-[#B92430]">
+                Invalid Rows
+              </span>
+              <p className="mt-1 text-xl font-extrabold text-[#F04450] tabular-nums">
+                {csvSummary.invalidCount}
+              </p>
+            </div>
+            <div className="ss-card col-span-2 rounded-2xl p-3.5 sm:col-span-1">
+              <span className="text-[11px] font-bold uppercase text-[#607080]">
+                Imported
+              </span>
+              <p className="mt-1 text-xl font-extrabold text-[#101D35] tabular-nums dark:text-white">
+                {lastCsvImportedCount ?? 0}
+              </p>
+            </div>
+          </div>
+
+          {lastCsvImportedCount !== null && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C2EBDA] bg-[#E8F8F1] px-4 py-3 text-sm text-[#003F35]">
+              <div className="flex items-center gap-2 font-semibold">
+                <CheckCircle2 className="h-4 w-4 text-[#049B70]" />
                 <span>
-                  Successfully saved {smsSavedCount} parsed SMS transaction
-                  {smsSavedCount > 1 ? 's' : ''}.
+                  Successfully imported {lastCsvImportedCount} transaction
+                  {lastCsvImportedCount > 1 ? 's' : ''}. Duplicates are now marked as skipped.
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setActivePage('transactions')}
-                className="text-xs font-semibold text-emerald-800 underline"
+                className="text-xs font-bold text-[#00866A] underline"
               >
                 View Transactions →
               </button>
             </div>
           )}
 
-          {smsDrafts.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Extracted Transaction Preview ({smsDrafts.length})
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Verify extracted details, fill any missing fields highlighted in amber, then confirm & save.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSaveSmsDrafts}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  Confirm & Save Selected
-                </button>
+          <div className="ss-card overflow-hidden rounded-[20px]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDF5F0] px-5 py-4 dark:border-[#16372F]">
+              <div>
+                <h3 className="font-display text-sm font-bold text-[#101D35] dark:text-white">
+                  CSV Preview &amp; Review ({csvSummary.rows.length} rows)
+                </h3>
+                <p className="text-xs text-[#607080] dark:text-[#8EB0A3]">
+                  Only checked valid rows will be imported.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={handleConfirmCsvImport}
+                disabled={
+                  csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
+                    .length === 0
+                }
+                className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#079B78] disabled:cursor-not-allowed disabled:bg-[#B6C1CA]"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                Import{' '}
+                {
+                  csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
+                    .length
+                }{' '}
+                Selected
+              </button>
+            </div>
 
-              <div className="space-y-3">
-                {smsDrafts.map((draft) => {
-                  const isUnrecognized = draft.status === 'unrecognized';
-                  const complete = isDraftComplete(draft);
-                  const draftCats =
-                    draft.type === 'income'
-                      ? [...INCOME_CATEGORIES, 'Uncategorized']
-                      : [...EXPENSE_CATEGORIES, 'Uncategorized'];
-                  const todayIso = format(new Date(), 'yyyy-MM-dd');
-
-                  return (
-                    <div
-                      key={draft.id}
-                      className={`rounded-2xl border bg-white p-5 shadow-xs ${
-                        isUnrecognized
-                          ? 'border-red-200 bg-red-50/30'
-                          : !complete
-                          ? 'border-amber-200'
-                          : 'border-slate-200/80'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                        <div className="flex items-start gap-3">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-[#EDF5F0] bg-[#F7FAF8] font-bold uppercase tracking-wider text-[#607080] dark:border-[#16372F] dark:bg-[#0B211C] dark:text-[#8EB0A3]">
+                    <th className="px-4 py-3">Include</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Date</th>
+                    <th className="px-4 py-3">Merchant &amp; Narration</th>
+                    <th className="px-4 py-3">Category</th>
+                    <th className="px-4 py-3">Method</th>
+                    <th className="px-4 py-3 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EDF5F0] dark:divide-[#16372F]">
+                  {csvSummary.rows.map((row) => {
+                    const rowCats =
+                      row.type === 'income'
+                        ? [...INCOME_CATEGORIES, 'Uncategorized']
+                        : [...EXPENSE_CATEGORIES, 'Uncategorized'];
+                    return (
+                      <tr
+                        key={row.rowIndex}
+                        className={
+                          row.status === 'invalid'
+                            ? 'bg-[#FDECEF]/40'
+                            : row.status === 'duplicate'
+                            ? 'bg-[#FFF4E5]/40'
+                            : 'hover:bg-[#F7FAF8] dark:hover:bg-[#112F28]'
+                        }
+                      >
+                        <td className="px-4 py-3">
                           <input
                             type="checkbox"
-                            checked={draft.selected}
-                            disabled={isUnrecognized}
-                            onChange={(e) =>
-                              updateSmsDraft(draft.id, {
-                                selected: e.target.checked,
-                              })
-                            }
-                            aria-label="Include parsed SMS transaction"
-                            className="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600"
+                            checked={row.selected}
+                            disabled={row.status !== 'valid'}
+                            onChange={() => toggleCsvRowSelection(row.rowIndex)}
+                            aria-label={`Select row ${row.rowIndex}`}
+                            className="h-4 w-4 rounded border-[#C2EBDA] text-[#00866A] focus:ring-[#079B78]"
                           />
-                          <div>
-                            <p className="font-mono text-xs text-slate-700">
-                              &ldquo;{draft.rawText}&rdquo;
-                            </p>
-                            {draft.issues.length > 0 && !complete && (
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {draft.issues.map((issue, idx) => (
-                                  <span
-                                    key={idx}
-                                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
-                                      isUnrecognized
-                                        ? 'bg-red-100 text-red-700'
-                                        : 'bg-amber-50 text-amber-800'
-                                    }`}
-                                  >
-                                    <AlertTriangle className="h-3 w-3" />
-                                    {issue}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                            isUnrecognized
-                              ? 'bg-red-100 text-red-700'
-                              : complete
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {isUnrecognized
-                            ? 'Unrecognized'
-                            : complete
-                            ? 'Ready to Save'
-                            : 'Needs Review'}
-                        </span>
-                      </div>
-
-                      {!isUnrecognized && (
-                        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                          <div className="lg:col-span-2">
-                            <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                              Merchant / Title *
-                            </label>
-                            <input
-                              type="text"
-                              value={draft.merchant}
-                              onChange={(e) =>
-                                updateSmsDraft(
-                                  draft.id,
-                                  { merchant: e.target.value },
-                                  true
-                                )
-                              }
-                              placeholder="Enter merchant or source..."
-                              className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${
-                                !draft.merchant.trim()
-                                  ? 'border-amber-300 bg-amber-50/40'
-                                  : 'border-slate-200 bg-white'
-                              }`}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                              Amount (₹) *
-                            </label>
-                            <input
-                              type="number"
-                              min="0.01"
-                              step="0.01"
-                              value={draft.amount ?? ''}
-                              onChange={(e) => {
-                                const val = parseFloat(e.target.value);
-                                updateSmsDraft(draft.id, {
-                                  amount:
-                                    !Number.isNaN(val) && val > 0 ? val : null,
-                                });
-                              }}
-                              className={`w-full rounded-xl border px-3 py-2 text-sm tabular-nums outline-none ${
-                                !draft.amount
-                                  ? 'border-amber-300 bg-amber-50/40'
-                                  : 'border-slate-200 bg-white'
-                              }`}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                              Type *
-                            </label>
-                            <select
-                              value={draft.type || ''}
-                              onChange={(e) =>
-                                updateSmsDraft(
-                                  draft.id,
-                                  {
-                                    type: (e.target.value ||
-                                      null) as TransactionType | null,
-                                  },
-                                  true
-                                )
-                              }
-                              className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${
-                                !draft.type
-                                  ? 'border-amber-300 bg-amber-50/40'
-                                  : 'border-slate-200 bg-white'
-                              }`}
-                            >
-                              <option value="">Select type...</option>
-                              <option value="expense">Expense</option>
-                              <option value="income">Income</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <div className="mb-1 flex items-center justify-between">
-                              <label className="text-[11px] font-semibold uppercase text-slate-500">
-                                Date *
-                              </label>
-                              {!draft.date && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateSmsDraft(draft.id, { date: todayIso })
-                                  }
-                                  className="text-[11px] font-semibold text-emerald-600 hover:underline"
-                                >
-                                  Use today
-                                </button>
-                              )}
+                        </td>
+                        <td className="px-4 py-3">
+                          {row.status === 'valid' && (
+                            <span className="inline-flex rounded-full bg-[#E8F8F1] px-2 py-0.5 font-semibold text-[#00866A]">
+                              Valid
+                            </span>
+                          )}
+                          {row.status === 'duplicate' && (
+                            <div>
+                              <span className="inline-flex rounded-full bg-[#FFF4E5] px-2 py-0.5 font-semibold text-[#B86300]">
+                                Duplicate
+                              </span>
+                              <p className="mt-0.5 text-[11px] text-[#B86300]">
+                                {row.reason}
+                              </p>
                             </div>
-                            <input
-                              type="date"
-                              value={draft.date || ''}
-                              onChange={(e) =>
-                                updateSmsDraft(draft.id, {
-                                  date: e.target.value || null,
-                                })
-                              }
-                              className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${
-                                !draft.date
-                                  ? 'border-amber-300 bg-amber-50/40'
-                                  : 'border-slate-200 bg-white'
-                              }`}
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500">
-                              Method *
-                            </label>
-                            <select
-                              value={draft.paymentMethod}
-                              onChange={(e) =>
-                                updateSmsDraft(draft.id, {
-                                  paymentMethod: e.target.value as PaymentMethod,
-                                })
-                              }
-                              className={`w-full rounded-xl border px-3 py-2 text-sm outline-none ${
-                                !draft.paymentMethod
-                                  ? 'border-amber-300 bg-amber-50/40'
-                                  : 'border-slate-200 bg-white'
-                              }`}
-                            >
-                              <option value="">Select method...</option>
-                              {PAYMENT_METHODS.map((pm) => (
-                                <option key={pm} value={pm}>
-                                  {pm}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="sm:col-span-2 lg:col-span-6">
-                            <div className="flex flex-wrap items-center gap-3">
-                              <label className="text-xs font-semibold text-slate-600">
-                                Suggested Category:
-                              </label>
+                          )}
+                          {row.status === 'invalid' && (
+                            <div>
+                              <span className="inline-flex rounded-full bg-[#FDECEF] px-2 py-0.5 font-semibold text-[#F04450]">
+                                Invalid
+                              </span>
+                              <p className="mt-0.5 text-[11px] text-[#F04450]">
+                                {row.reason}
+                              </p>
+                            </div>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-semibold text-[#23364A] tabular-nums dark:text-[#D2E5DD]">
+                          {row.date ? formatDateDisplay(row.date) : '—'}
+                        </td>
+                        <td className="max-w-xs px-4 py-3">
+                          <p className="truncate font-bold text-[#101D35] dark:text-white">
+                            {row.title}
+                          </p>
+                          <p className="truncate text-[11px] text-[#607080] dark:text-[#8EB0A3]">
+                            {row.description}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          {row.status === 'valid' ? (
+                            <div className="flex items-center gap-1.5">
                               <select
-                                value={draft.category}
+                                value={row.category}
                                 onChange={(e) =>
-                                  updateSmsDraft(draft.id, {
-                                    category: e.target
+                                  setCategoryOverrides((prev) => ({
+                                    ...prev,
+                                    [row.rowIndex]: e.target
                                       .value as TransactionCategory,
-                                    categorizationMethod: 'manual',
-                                  })
+                                  }))
                                 }
-                                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800"
+                                className="rounded-lg border border-[#DCEAE2] bg-white px-2 py-1 text-xs text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
                               >
-                                {draftCats.map((cat) => (
+                                {rowCats.map((cat) => (
                                   <option key={cat} value={cat}>
                                     {cat}
                                   </option>
                                 ))}
                               </select>
                               <CategoryBadge
-                                category={draft.category}
-                                categorizationMethod={draft.categorizationMethod}
+                                category={row.category}
+                                categorizationMethod={row.categorizationMethod}
                                 showMethod
                               />
                             </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+                          ) : (
+                            <span className="text-[#B6C1CA]">—</span>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-[#607080] dark:text-[#8EB0A3]">
+                          {row.paymentMethod}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-extrabold tabular-nums">
+                          {row.amount > 0 ? (
+                            <span
+                              className={
+                                row.type === 'income'
+                                  ? 'text-[#049B70]'
+                                  : 'text-[#F04450]'
+                              }
+                            >
+                              {row.type === 'income' ? '+' : '-'}
+                              {formatINR(row.amount)}
+                            </span>
+                          ) : (
+                            <span className="text-[#B6C1CA]">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          )}
+          </div>
+        </div>
+      )}
+
+      {/* SMS Extracted Drafts Preview */}
+      {smsSavedCount !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C2EBDA] bg-[#E8F8F1] px-4 py-3 text-sm text-[#003F35]">
+          <div className="flex items-center gap-2 font-semibold">
+            <CheckCircle2 className="h-4 w-4 text-[#049B70]" />
+            <span>
+              Successfully saved {smsSavedCount} parsed SMS transaction
+              {smsSavedCount > 1 ? 's' : ''}.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActivePage('transactions')}
+            className="text-xs font-bold text-[#00866A] underline"
+          >
+            View Transactions →
+          </button>
+        </div>
+      )}
+
+      {smsDrafts.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#101D35] dark:text-white">
+                Extracted SMS Transaction Preview ({smsDrafts.length})
+              </h3>
+              <p className="text-xs text-[#607080] dark:text-[#8EB0A3]">
+                Verify extracted details, fill any missing fields highlighted in amber, then confirm &amp; save.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveSmsDrafts}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#079B78]"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              Confirm &amp; Save Selected
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {smsDrafts.map((draft) => {
+              const isUnrecognized = draft.status === 'unrecognized';
+              const complete = isDraftComplete(draft);
+              const draftCats =
+                draft.type === 'income'
+                  ? [...INCOME_CATEGORIES, 'Uncategorized']
+                  : [...EXPENSE_CATEGORIES, 'Uncategorized'];
+              const todayIso = format(new Date(), 'yyyy-MM-dd');
+
+              return (
+                <div
+                  key={draft.id}
+                  className={`ss-card rounded-[20px] p-5 ${
+                    isUnrecognized
+                      ? 'border-[#FACCD2]'
+                      : !complete
+                      ? 'border-[#FFE0B5]'
+                      : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EDF5F0] pb-3 dark:border-[#16372F]">
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        checked={draft.selected}
+                        disabled={isUnrecognized}
+                        onChange={(e) =>
+                          updateSmsDraft(draft.id, {
+                            selected: e.target.checked,
+                          })
+                        }
+                        aria-label="Include parsed SMS transaction"
+                        className="mt-1 h-4 w-4 rounded border-[#C2EBDA] text-[#00866A]"
+                      />
+                      <div>
+                        <p className="font-mono text-xs text-[#23364A] dark:text-[#D2E5DD]">
+                          &ldquo;{draft.rawText}&rdquo;
+                        </p>
+                        {draft.issues.length > 0 && !complete && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {draft.issues.map((issue, idx) => (
+                              <span
+                                key={idx}
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                                  isUnrecognized
+                                    ? 'bg-[#FDECEF] text-[#F04450]'
+                                    : 'bg-[#FFF4E5] text-[#B86300]'
+                                }`}
+                              >
+                                <AlertTriangle className="h-3 w-3" />
+                                {issue}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        isUnrecognized
+                          ? 'bg-[#FDECEF] text-[#F04450]'
+                          : complete
+                          ? 'bg-[#E8F8F1] text-[#00866A]'
+                          : 'bg-[#FFF4E5] text-[#B86300]'
+                      }`}
+                    >
+                      {isUnrecognized
+                        ? 'Unrecognized'
+                        : complete
+                        ? 'Ready to Save'
+                        : 'Needs Review'}
+                    </span>
+                  </div>
+
+                  {!isUnrecognized && (
+                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                      <div className="lg:col-span-2">
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#607080]">
+                          Merchant / Title *
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.merchant}
+                          onChange={(e) =>
+                            updateSmsDraft(
+                              draft.id,
+                              { merchant: e.target.value },
+                              true
+                            )
+                          }
+                          placeholder="Enter merchant or source..."
+                          className={`w-full rounded-xl border px-3 py-2 text-sm outline-none dark:bg-[#091E19] dark:text-white ${
+                            !draft.merchant.trim()
+                              ? 'border-[#FFA32A] bg-[#FFF4E5]/40'
+                              : 'border-[#DCEAE2] bg-white dark:border-[#1C4238]'
+                          }`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#607080]">
+                          Amount (₹) *
+                        </label>
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="0.01"
+                          value={draft.amount ?? ''}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            updateSmsDraft(draft.id, {
+                              amount: !Number.isNaN(val) && val > 0 ? val : null,
+                            });
+                          }}
+                          className={`w-full rounded-xl border px-3 py-2 text-sm tabular-nums outline-none dark:bg-[#091E19] dark:text-white ${
+                            !draft.amount
+                              ? 'border-[#FFA32A] bg-[#FFF4E5]/40'
+                              : 'border-[#DCEAE2] bg-white dark:border-[#1C4238]'
+                          }`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#607080]">
+                          Type *
+                        </label>
+                        <select
+                          value={draft.type || ''}
+                          onChange={(e) =>
+                            updateSmsDraft(
+                              draft.id,
+                              {
+                                type: (e.target.value ||
+                                  null) as TransactionType | null,
+                              },
+                              true
+                            )
+                          }
+                          className={`w-full rounded-xl border px-3 py-2 text-sm outline-none dark:bg-[#091E19] dark:text-white ${
+                            !draft.type
+                              ? 'border-[#FFA32A] bg-[#FFF4E5]/40'
+                              : 'border-[#DCEAE2] bg-white dark:border-[#1C4238]'
+                          }`}
+                        >
+                          <option value="">Select type...</option>
+                          <option value="expense">Expense</option>
+                          <option value="income">Income</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <div className="mb-1 flex items-center justify-between">
+                          <label className="text-[11px] font-bold uppercase text-[#607080]">
+                            Date *
+                          </label>
+                          {!draft.date && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateSmsDraft(draft.id, { date: todayIso })
+                              }
+                              className="text-[11px] font-bold text-[#00866A] hover:underline"
+                            >
+                              Use today
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="date"
+                          value={draft.date || ''}
+                          onChange={(e) =>
+                            updateSmsDraft(draft.id, {
+                              date: e.target.value || null,
+                            })
+                          }
+                          className={`w-full rounded-xl border px-3 py-2 text-sm outline-none dark:bg-[#091E19] dark:text-white ${
+                            !draft.date
+                              ? 'border-[#FFA32A] bg-[#FFF4E5]/40'
+                              : 'border-[#DCEAE2] bg-white dark:border-[#1C4238]'
+                          }`}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-[11px] font-bold uppercase text-[#607080]">
+                          Method *
+                        </label>
+                        <select
+                          value={draft.paymentMethod}
+                          onChange={(e) =>
+                            updateSmsDraft(draft.id, {
+                              paymentMethod: e.target.value as PaymentMethod,
+                            })
+                          }
+                          className={`w-full rounded-xl border px-3 py-2 text-sm outline-none dark:bg-[#091E19] dark:text-white ${
+                            !draft.paymentMethod
+                              ? 'border-[#FFA32A] bg-[#FFF4E5]/40'
+                              : 'border-[#DCEAE2] bg-white dark:border-[#1C4238]'
+                          }`}
+                        >
+                          <option value="">Select method...</option>
+                          {PAYMENT_METHODS.map((pm) => (
+                            <option key={pm} value={pm}>
+                              {pm}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="sm:col-span-2 lg:col-span-6">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="text-xs font-semibold text-[#607080]">
+                            Suggested Category:
+                          </label>
+                          <select
+                            value={draft.category}
+                            onChange={(e) =>
+                              updateSmsDraft(draft.id, {
+                                category: e.target.value as TransactionCategory,
+                                categorizationMethod: 'manual',
+                              })
+                            }
+                            className="rounded-xl border border-[#DCEAE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#101D35] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                          >
+                            {draftCats.map((cat) => (
+                              <option key={cat} value={cat}>
+                                {cat}
+                              </option>
+                            ))}
+                          </select>
+                          <CategoryBadge
+                            category={draft.category}
+                            categorizationMethod={draft.categorizationMethod}
+                            showMethod
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>
