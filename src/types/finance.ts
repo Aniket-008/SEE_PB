@@ -59,12 +59,14 @@ export interface Budget {
   month: string; // YYYY-MM
 }
 
+export type AppearanceTheme = 'light' | 'dark' | 'ocean' | 'ruby' | 'purple' | 'amber' | 'teal';
+
 export interface UserSettings {
   displayName: string;
   email: string;
   currency: 'INR';
   monthlyBudgetPreference: number;
-  theme: 'light' | 'dark';
+  theme: AppearanceTheme;
 }
 
 export type PageId =
