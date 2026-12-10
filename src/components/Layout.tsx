@@ -47,13 +47,8 @@ const NAV_ITEMS: Array<{
 ];
 
 const THEME_OPTIONS: Array<{ id: AppearanceTheme; label: string; color: string }> = [
-  { id: 'light', label: 'Light Mode', color: '#079B78' },
-  { id: 'dark', label: 'Dark Mode', color: '#13A984' },
-  { id: 'ocean', label: 'Ocean Blue', color: '#2563EB' },
-  { id: 'ruby', label: 'Ruby Red', color: '#B4233C' },
-  { id: 'purple', label: 'Royal Purple', color: '#7046B8' },
-  { id: 'amber', label: 'Warm Amber', color: '#A5660A' },
-  { id: 'teal', label: 'Teal', color: '#0F766E' },
+  { id: 'light', label: 'White', color: '#FFFFFF' },
+  { id: 'dark', label: 'Dark', color: '#13A984' },
 ];
 
 const SpendSenseLogo: React.FC = () => (

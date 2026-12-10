@@ -59,7 +59,7 @@ export interface Budget {
   month: string; // YYYY-MM
 }
 
-export type AppearanceTheme = 'light' | 'dark' | 'ocean' | 'ruby' | 'purple' | 'amber' | 'teal';
+export type AppearanceTheme = 'light' | 'dark';
 
 export interface UserSettings {
   displayName: string;

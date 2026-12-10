@@ -59,9 +59,7 @@ import { generateId } from '../utils/formatters';
 import { useAuth } from './AuthContext';
 
 const THEME_PREF_KEY = 'spendsense_theme_pref';
-const AVAILABLE_THEMES: AppearanceTheme[] = [
-  'light', 'dark', 'ocean', 'ruby', 'purple', 'amber', 'teal',
-];
+const AVAILABLE_THEMES: AppearanceTheme[] = ['light', 'dark'];
 
 function readThemePreference(): AppearanceTheme {
   try {
