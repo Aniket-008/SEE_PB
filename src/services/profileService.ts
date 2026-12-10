@@ -1,6 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import type { DbProfile } from '../types/database';
-import type { UserSettings } from '../types/finance';
+import type { AppearanceTheme, UserSettings } from '../types/finance';
 import { deriveNameFromUser } from '../utils/authService';
 import { getSupabaseClient } from '../utils/supabase';
 import {
@@ -139,7 +139,7 @@ export async function updateCurrentProfile(
 export function profileToUserSettings(
   profile: DbProfile | null,
   authUser: User,
-  theme: 'light' | 'dark'
+  theme: AppearanceTheme
 ): UserSettings {
   return dbProfileToUserSettings(
     profile,

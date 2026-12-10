@@ -1,4 +1,5 @@
 import {
+  AppearanceTheme,
   Budget,
   CategorizationMethod,
   EXPENSE_CATEGORIES,
@@ -370,7 +371,7 @@ export function dbProfileToUserSettings(
   profile: DbProfile | null,
   authEmail: string,
   fallbackDisplayName: string,
-  theme: 'light' | 'dark' = 'light'
+  theme: AppearanceTheme = 'light'
 ): UserSettings {
   const parsedBudget =
     profile?.monthly_budget !== null && profile?.monthly_budget !== undefined
