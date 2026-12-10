@@ -7,6 +7,7 @@ import {
   Download,
   FileSpreadsheet,
   Info,
+  Loader2,
   MessageSquareText,
   Sparkles,
   Upload,
@@ -70,11 +71,13 @@ export const ImportTransactionsPage: React.FC = () => {
   const [lastCsvImportedCount, setLastCsvImportedCount] = useState<number | null>(
     null
   );
+  const [importingCsv, setImportingCsv] = useState(false);
 
   // --- SMS State ---
   const [smsInput, setSmsInput] = useState('');
   const [smsDrafts, setSmsDrafts] = useState<ParsedSmsDraft[]>([]);
   const [smsSavedCount, setSmsSavedCount] = useState<number | null>(null);
+  const [savingSms, setSavingSms] = useState(false);
 
   const csvSummary = useMemo(() => {
     if (!mapping || csvRawRows.length === 0) return null;
@@ -136,19 +139,30 @@ export const ImportTransactionsPage: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handleConfirmCsvImport = () => {
-    if (!csvSummary) return;
+  const handleConfirmCsvImport = async () => {
+    if (!csvSummary || importingCsv) return;
     const toImport = previewRowsToTransactions(csvSummary.rows);
     if (toImport.length === 0) {
       showToast('No valid rows selected to import.', 'warning');
       return;
     }
-    addTransactionsBatch(toImport);
-    setLastCsvImportedCount(toImport.length);
-    showToast(
-      `Imported ${toImport.length} transaction${toImport.length > 1 ? 's' : ''} from CSV.`,
-      'success'
-    );
+
+    setImportingCsv(true);
+    const persisted = await addTransactionsBatch(toImport, {
+      source: 'CSV',
+      filename: csvFileName || null,
+      rowsDetected: csvSummary.totalRows,
+      rowsSkipped: csvSummary.totalRows - toImport.length,
+    });
+    setImportingCsv(false);
+
+    if (persisted) {
+      setLastCsvImportedCount(persisted.length);
+      showToast(
+        `Imported ${persisted.length} transaction${persisted.length > 1 ? 's' : ''} from CSV.`,
+        'success'
+      );
+    }
   };
 
   const toggleCsvRowSelection = (rowIndex: number) => {
@@ -212,7 +226,8 @@ export const ImportTransactionsPage: React.FC = () => {
         d.paymentMethod
     );
 
-  const handleSaveSmsDrafts = () => {
+  const handleSaveSmsDrafts = async () => {
+    if (savingSms) return;
     const selectedDrafts = smsDrafts.filter((d) => d.selected);
     if (selectedDrafts.length === 0) {
       showToast('Select at least one parsed SMS transaction to save.', 'warning');
@@ -230,9 +245,13 @@ export const ImportTransactionsPage: React.FC = () => {
 
     const now = new Date().toISOString();
     const candidates: Transaction[] = [];
+    const candidateDraftIds = new Set<string>();
     let skippedDups = 0;
 
     for (const d of selectedDrafts) {
+      const sanitizedSummary = `${
+        d.type === 'income' ? 'Credited' : 'Paid'
+      } via ${d.paymentMethod} (${d.merchant.trim()})`;
       const candidateTx: Transaction = {
         id: generateId('sms'),
         title: d.merchant.trim(),
@@ -241,7 +260,7 @@ export const ImportTransactionsPage: React.FC = () => {
         type: d.type as TransactionType,
         category: d.category,
         paymentMethod: d.paymentMethod as PaymentMethod,
-        description: d.rawText,
+        description: sanitizedSummary,
         source: 'SMS',
         categorizationMethod: d.categorizationMethod,
         createdAt: now,
@@ -254,19 +273,29 @@ export const ImportTransactionsPage: React.FC = () => {
         continue;
       }
       candidates.push(candidateTx);
+      candidateDraftIds.add(d.id);
     }
 
     if (candidates.length > 0) {
-      addTransactionsBatch(candidates);
-      setSmsSavedCount(candidates.length);
-      showToast(
-        `Saved ${candidates.length} transaction${candidates.length > 1 ? 's' : ''} from SMS${
-          skippedDups > 0 ? ` (${skippedDups} duplicate skipped)` : ''
-        }.`,
-        'success'
-      );
-      const savedTexts = new Set(candidates.map((c) => c.description));
-      setSmsDrafts((prev) => prev.filter((d) => !savedTexts.has(d.rawText)));
+      setSavingSms(true);
+      const persisted = await addTransactionsBatch(candidates, {
+        source: 'SMS',
+        filename: null,
+        rowsDetected: smsDrafts.length,
+        rowsSkipped: smsDrafts.length - candidates.length,
+      });
+      setSavingSms(false);
+
+      if (persisted) {
+        setSmsSavedCount(persisted.length);
+        showToast(
+          `Saved ${persisted.length} transaction${persisted.length > 1 ? 's' : ''} from SMS${
+            skippedDups > 0 ? ` (${skippedDups} duplicate skipped)` : ''
+          }.`,
+          'success'
+        );
+        setSmsDrafts((prev) => prev.filter((d) => !candidateDraftIds.has(d.id)));
+      }
     } else if (skippedDups > 0) {
       showToast(
         `Skipped ${skippedDups} duplicate transaction${skippedDups > 1 ? 's' : ''} already in your records.`,
@@ -291,7 +320,7 @@ export const ImportTransactionsPage: React.FC = () => {
       <div className="flex items-start gap-3 rounded-2xl border border-[#C2EBDA] bg-[#E8F8F1] p-4 text-xs text-[#23364A] dark:border-[#1E5446] dark:bg-[#123B31] dark:text-[#D2E5DD]">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#00866A] dark:text-[#66E3C2]" />
         <p className="leading-relaxed">
-          <strong className="text-[#003F35] dark:text-white">Local Browser Processing:</strong> All CSV and SMS parsing runs locally in your browser. Nothing is uploaded to external servers, and duplicates are automatically flagged.
+          <strong className="text-[#003F35] dark:text-white">Privacy-First Local Parsing:</strong> All CSV and SMS parsing runs locally in your browser. Raw SMS alert texts and full statement files are never uploaded—only validated transaction entries and import summary counts are saved to your account.
         </p>
       </div>
 
@@ -707,20 +736,25 @@ export const ImportTransactionsPage: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={handleConfirmCsvImport}
+                onClick={() => void handleConfirmCsvImport()}
                 disabled={
+                  importingCsv ||
                   csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
                     .length === 0
                 }
                 className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#079B78] disabled:cursor-not-allowed disabled:bg-[#B6C1CA]"
               >
-                <CheckCircle2 className="h-4 w-4" />
-                Import{' '}
-                {
-                  csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
-                    .length
-                }{' '}
-                Selected
+                {importingCsv ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+                {importingCsv
+                  ? 'Importing...'
+                  : `Import ${
+                      csvSummary.rows.filter((r) => r.status === 'valid' && r.selected)
+                        .length
+                    } Selected`}
               </button>
             </div>
 
@@ -894,11 +928,16 @@ export const ImportTransactionsPage: React.FC = () => {
             </div>
             <button
               type="button"
-              onClick={handleSaveSmsDrafts}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#079B78]"
+              onClick={() => void handleSaveSmsDrafts()}
+              disabled={savingSms}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#079B78] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Confirm &amp; Save Selected
+              {savingSms ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" />
+              )}
+              {savingSms ? 'Saving...' : 'Confirm & Save Selected'}
             </button>
           </div>
 

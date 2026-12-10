@@ -439,15 +439,22 @@ export function previewRowsToTransactions(rows: CsvPreviewRow[]): Transaction[] 
     }));
 }
 
+function sanitizeCsvCell(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 export function transactionsToCsv(transactions: Transaction[]): string {
   const rows = transactions.map((tx) => ({
     Date: tx.date,
-    Title: tx.title,
+    Title: sanitizeCsvCell(tx.title),
     Type: tx.type,
     Category: tx.category,
     Amount: tx.amount,
     PaymentMethod: tx.paymentMethod,
-    Description: tx.description,
+    Description: sanitizeCsvCell(tx.description),
     Source: tx.source,
     CategorizationMethod: tx.categorizationMethod,
   }));

@@ -9,6 +9,7 @@ import {
   ChevronDown,
   FileUp,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   PieChart,
@@ -19,6 +20,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
 import { PageId } from '../types/finance';
 import { getSmartAlerts } from '../utils/analytics';
@@ -79,6 +81,11 @@ export const Layout: React.FC<LayoutProps> = ({
   children,
 }) => {
   const {
+    displayName: authDisplayName,
+    email: authEmail,
+    signOut,
+  } = useAuth();
+  const {
     transactions,
     budgets,
     selectedMonth,
@@ -89,6 +96,9 @@ export const Layout: React.FC<LayoutProps> = ({
     globalSearchQuery,
     setGlobalSearchQuery,
   } = useFinance();
+
+  const resolvedDisplayName = authDisplayName || settings.displayName || 'User';
+  const resolvedEmail = authEmail || settings.email;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -261,7 +271,7 @@ export const Layout: React.FC<LayoutProps> = ({
         {/* User Profile Footer */}
         <div ref={profileContainerRef} className="relative">
           {profileMenuOpen && (
-            <div className="absolute right-0 bottom-full left-0 mb-2 rounded-xl border border-white/15 bg-[#003F35] p-1.5 text-xs shadow-xl">
+            <div className="absolute right-0 bottom-full left-0 mb-2 space-y-1 rounded-xl border border-white/15 bg-[#003F35] p-1.5 text-xs shadow-xl">
               <button
                 type="button"
                 onClick={() => {
@@ -273,6 +283,17 @@ export const Layout: React.FC<LayoutProps> = ({
                 <Settings className="h-3.5 w-3.5 text-[#66E3C2]" />
                 Edit Profile & Settings
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  void signOut();
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left font-medium text-[#FFB3B9] hover:bg-white/10"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
             </div>
           )}
           <button
@@ -281,14 +302,14 @@ export const Layout: React.FC<LayoutProps> = ({
             className="flex w-full items-center gap-2.5 rounded-2xl border border-white/10 bg-[#06483D]/70 px-2.5 py-2 text-left transition-colors hover:bg-[#0A5144]"
           >
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#DDF5EB] to-[#35B89A] text-[11px] font-bold text-[#003F35]">
-              {getInitials(settings.displayName)}
+              {getInitials(resolvedDisplayName)}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[12px] font-semibold text-white">
-                {settings.displayName || 'User'}
+                {resolvedDisplayName}
               </p>
               <p className="truncate text-[10px] text-[#9BC2B5]">
-                {settings.email || 'user@spendsense.in'}
+                {resolvedEmail}
               </p>
             </div>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#9BC2B5]" />

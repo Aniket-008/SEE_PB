@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { Sparkles, UserCheck, X } from 'lucide-react';
+import { Loader2, Sparkles, UserCheck, X } from 'lucide-react';
 import {
   CategorizationMethod,
   EXPENSE_CATEGORIES,
@@ -38,6 +38,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI');
   const [description, setDescription] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -131,8 +132,9 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     setCategorizationMethod('automatic');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const nextErrors: Record<string, string> = {};
 
     const trimmedTitle = title.trim();
@@ -155,9 +157,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     }
 
     const roundedAmount = Math.round(parsedAmount * 100) / 100;
+    setSubmitting(true);
 
     if (editingTransaction) {
-      updateTransaction(editingTransaction.id, {
+      const ok = await updateTransaction(editingTransaction.id, {
         title: trimmedTitle,
         amount: roundedAmount,
         date,
@@ -167,9 +170,13 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         description: description.trim(),
         categorizationMethod,
       });
-      showToast(`Updated "${trimmedTitle}"`, 'success');
+      setSubmitting(false);
+      if (ok) {
+        showToast(`Updated "${trimmedTitle}"`, 'success');
+        onClose();
+      }
     } else {
-      addTransaction({
+      const created = await addTransaction({
         title: trimmedTitle,
         amount: roundedAmount,
         date,
@@ -180,13 +187,15 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         source: 'manual',
         categorizationMethod,
       });
-      showToast(
-        `Saved ${type === 'income' ? 'income' : 'expense'} "${trimmedTitle}" under ${category}`,
-        'success'
-      );
+      setSubmitting(false);
+      if (created) {
+        showToast(
+          `Saved ${type === 'income' ? 'income' : 'expense'} "${trimmedTitle}" under ${category}`,
+          'success'
+        );
+        onClose();
+      }
     }
-
-    onClose();
   };
 
   const availableCategories: TransactionCategory[] =
@@ -450,15 +459,22 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#DCEAE2] bg-white px-4 py-2.5 text-sm font-semibold text-[#23364A] transition-colors hover:bg-[#F3F8F5] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#D2E5DD]"
+              disabled={submitting}
+              className="rounded-xl border border-[#DCEAE2] bg-white px-4 py-2.5 text-sm font-semibold text-[#23364A] transition-colors hover:bg-[#F3F8F5] disabled:opacity-60 dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#D2E5DD]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#00866A] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(0,134,106,0.22)] transition-colors hover:bg-[#079B78]"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(0,134,106,0.22)] transition-colors hover:bg-[#079B78] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {editingTransaction ? 'Save Changes' : 'Save Transaction'}
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting
+                ? 'Saving...'
+                : editingTransaction
+                ? 'Save Changes'
+                : 'Save Transaction'}
             </button>
           </div>
         </form>

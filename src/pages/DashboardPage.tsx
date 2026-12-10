@@ -5,10 +5,12 @@ import {
   Banknote,
   CreditCard,
   FileText,
+  FileUp,
   Lightbulb,
   PiggyBank,
   Plus,
   Receipt,
+  Sparkles,
   Wallet,
   X,
 } from 'lucide-react';
@@ -26,6 +28,7 @@ import {
 } from 'recharts';
 import { CategoryIcon, getCategoryIconPalette } from '../components/CategoryIcon';
 import { MonthSelector } from '../components/MonthSelector';
+import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
 import {
   TrendRange,
@@ -58,7 +61,7 @@ const MiniSparkline: React.FC<MiniSparklineProps> = ({ values, color, id }) => {
   const safeValues =
     values.length >= 2 && values.some((v) => v > 0)
       ? values
-      : [40, 48, 44, 52, 50, 58];
+      : [0, 0, 0, 0, 0, 0];
   const min = Math.min(...safeValues);
   const max = Math.max(...safeValues);
   const span = max - min || 1;
@@ -154,6 +157,7 @@ const BotanicalAccent: React.FC = () => (
 export const DashboardPage: React.FC<DashboardPageProps> = ({
   onOpenAddTransaction,
 }) => {
+  const { displayName: authDisplayName } = useAuth();
   const {
     transactions,
     budgets,
@@ -250,7 +254,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       <section className="relative z-10 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="min-w-0">
           <h1 className="font-display text-[20px] font-extrabold tracking-tight text-[#101D35] sm:text-[26px] dark:text-[#F1F8F5]">
-            Good afternoon, {settings.displayName || 'Aarav Sharma'}! 👋
+            Good afternoon, {authDisplayName || settings.displayName || 'there'}! 👋
           </h1>
           <p className="mt-0.5 text-[12.5px] font-medium text-[#607080] sm:text-[13px] dark:text-[#8EB0A3]">
             Here&apos;s your financial overview for {formatMonthLabel(selectedMonth)}
@@ -269,6 +273,54 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           </button>
         </div>
       </section>
+
+      {/* Empty New-User Onboarding Banner (shown only when user has 0 transactions) */}
+      {transactions.length === 0 && (
+        <section className="relative z-10 rounded-[20px] border border-[#C2EBDA] bg-[#E8F8F1] p-5 dark:border-[#1E5446] dark:bg-[#123B31]">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00866A] text-white">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="font-display text-base font-bold text-[#003F35] dark:text-white">
+                  Welcome to SpendSense — get started with your finances
+                </h2>
+                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#23364A] dark:text-[#D2E5DD]">
+                  Your account starts with a clean slate. Record your first expense or income, import a CSV bank statement or UPI SMS alert, or set your first monthly budget to unlock spending trends and smart alerts.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onOpenAddTransaction}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#00866A] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#079B78]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Transaction
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePage('import')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C2EBDA] bg-white px-3.5 text-xs font-semibold text-[#003F35] transition-colors hover:bg-[#F3F8F5] dark:border-[#1E5446] dark:bg-[#0E2922] dark:text-[#DDF5EB]"
+              >
+                <FileUp className="h-3.5 w-3.5 text-[#00866A] dark:text-[#66E3C2]" />
+                Import Statement
+              </button>
+              <button
+                type="button"
+                onClick={() => setActivePage('budgets')}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#C2EBDA] bg-white px-3.5 text-xs font-semibold text-[#003F35] transition-colors hover:bg-[#F3F8F5] dark:border-[#1E5446] dark:bg-[#0E2922] dark:text-[#DDF5EB]"
+              >
+                <PiggyBank className="h-3.5 w-3.5 text-[#00866A] dark:text-[#66E3C2]" />
+                Set Your First Budget
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Four Financial Summary Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

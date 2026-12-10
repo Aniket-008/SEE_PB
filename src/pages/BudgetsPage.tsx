@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Copy,
   Edit2,
+  Loader2,
   Plus,
   Trash2,
 } from 'lucide-react';
@@ -39,6 +40,9 @@ export const BudgetsPage: React.FC = () => {
   const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
   const [deletingBudget, setDeletingBudget] = useState<Budget | null>(null);
+  const [savingBudget, setSavingBudget] = useState(false);
+  const [copyingBudgets, setCopyingBudgets] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const progressList = useMemo(
     () => getBudgetProgressList(transactions, budgets, selectedMonth),
@@ -66,8 +70,9 @@ export const BudgetsPage: React.FC = () => {
     [budgets, prevMonthKey]
   );
 
-  const handleSaveBudget = (e: React.FormEvent) => {
+  const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingBudget) return;
     const num = parseFloat(monthlyLimit);
     if (!monthlyLimit || Number.isNaN(num) || num <= 0) {
       setFormError('Please enter a valid monthly budget greater than ₹0.');
@@ -75,25 +80,28 @@ export const BudgetsPage: React.FC = () => {
     }
 
     const rounded = Math.round(num * 100) / 100;
-    upsertBudget({
+    setSavingBudget(true);
+    const ok = await upsertBudget({
       id: editingBudgetId || undefined,
       category,
       monthlyLimit: rounded,
       month: selectedMonth,
     });
 
-    if (category === 'Overall') {
-      updateSettings({ monthlyBudgetPreference: rounded });
+    if (ok && category === 'Overall') {
+      await updateSettings({ monthlyBudgetPreference: rounded });
     }
+    setSavingBudget(false);
 
-    showToast(
-      `${editingBudgetId ? 'Updated' : 'Saved'} ${category === 'Overall' ? 'Monthly Overall' : category} budget (${formatINR(rounded)})`,
-      'success'
-    );
-
-    setEditingBudgetId(null);
-    setMonthlyLimit('');
-    setFormError('');
+    if (ok) {
+      showToast(
+        `${editingBudgetId ? 'Updated' : 'Saved'} ${category === 'Overall' ? 'Monthly Overall' : category} budget (${formatINR(rounded)})`,
+        'success'
+      );
+      setEditingBudgetId(null);
+      setMonthlyLimit('');
+      setFormError('');
+    }
   };
 
   const handleStartEdit = (b: Budget) => {
@@ -109,8 +117,12 @@ export const BudgetsPage: React.FC = () => {
     setFormError('');
   };
 
-  const handleCopyPrevious = () => {
-    const count = copyBudgetsFromPreviousMonth(prevMonthKey, selectedMonth);
+  const handleCopyPrevious = async () => {
+    if (copyingBudgets) return;
+    setCopyingBudgets(true);
+    const count = await copyBudgetsFromPreviousMonth(prevMonthKey, selectedMonth);
+    setCopyingBudgets(false);
+    if (count === null) return;
     if (count > 0) {
       showToast(
         `Copied ${count} budget${count > 1 ? 's' : ''} from ${formatMonthLabel(prevMonthKey)}`,
@@ -154,11 +166,18 @@ export const BudgetsPage: React.FC = () => {
           {prevMonthHasBudgets && (
             <button
               type="button"
-              onClick={handleCopyPrevious}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DCEAE2] bg-white px-3.5 text-xs font-semibold text-[#23364A] shadow-2xs transition-colors hover:bg-[#E8F8F1] dark:border-[#1C4238] dark:bg-[#0E2922] dark:text-[#D2E5DD]"
+              disabled={copyingBudgets}
+              onClick={() => void handleCopyPrevious()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#DCEAE2] bg-white px-3.5 text-xs font-semibold text-[#23364A] shadow-2xs transition-colors hover:bg-[#E8F8F1] disabled:opacity-60 dark:border-[#1C4238] dark:bg-[#0E2922] dark:text-[#D2E5DD]"
             >
-              <Copy className="h-3.5 w-3.5 text-[#00866A] dark:text-[#13A984]" />
-              Copy from {formatMonthLabel(prevMonthKey, true)}
+              {copyingBudgets ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00866A] dark:text-[#13A984]" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-[#00866A] dark:text-[#13A984]" />
+              )}
+              {copyingBudgets
+                ? 'Copying...'
+                : `Copy from ${formatMonthLabel(prevMonthKey, true)}`}
             </button>
           )}
           <MonthSelector selectedMonth={selectedMonth} onChange={setSelectedMonth} />
@@ -333,10 +352,15 @@ export const BudgetsPage: React.FC = () => {
           <div className="flex items-center gap-2 sm:col-span-3">
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#079B78]"
+              disabled={savingBudget}
+              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#00866A] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#079B78] disabled:opacity-60"
             >
-              <Plus className="h-4 w-4" />
-              {editingBudgetId ? 'Update' : 'Save Budget'}
+              {savingBudget ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
+              {savingBudget ? 'Saving...' : editingBudgetId ? 'Update' : 'Save Budget'}
             </button>
             {editingBudgetId && (
               <button
@@ -507,15 +531,22 @@ export const BudgetsPage: React.FC = () => {
             ? `Remove the ${deletingBudget.category === 'Overall' ? 'Monthly Overall' : deletingBudget.category} budget limit (${formatINR(deletingBudget.monthlyLimit)}) for ${formatMonthLabel(selectedMonth)}?`
             : ''
         }
-        confirmLabel="Delete Budget"
+        confirmLabel={deleting ? 'Deleting...' : 'Delete Budget'}
         onConfirm={() => {
-          if (deletingBudget) {
-            deleteBudget(deletingBudget.id);
-            showToast(`Deleted ${deletingBudget.category} budget.`, 'info');
-            setDeletingBudget(null);
+          if (deletingBudget && !deleting) {
+            setDeleting(true);
+            void deleteBudget(deletingBudget.id).then((ok) => {
+              setDeleting(false);
+              if (ok) {
+                showToast(`Deleted ${deletingBudget.category} budget.`, 'info');
+                setDeletingBudget(null);
+              }
+            });
           }
         }}
-        onCancel={() => setDeletingBudget(null)}
+        onCancel={() => {
+          if (!deleting) setDeletingBudget(null);
+        }}
       />
     </div>
   );

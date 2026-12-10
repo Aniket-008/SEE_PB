@@ -1,24 +1,32 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Database,
   Download,
+  LogOut,
   RefreshCw,
   Save,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useAuth } from '../context/AuthContext';
 import { useFinance } from '../context/FinanceContext';
 import { transactionsToCsv } from '../utils/csvParser';
 import { formatINR } from '../utils/formatters';
 
 export const SettingsPage: React.FC = () => {
   const {
+    displayName: authDisplayName,
+    email: authEmail,
+    signOut,
+  } = useAuth();
+  const {
     transactions,
     budgets,
     settings,
     selectedMonth,
     hasDemoData,
+    mutating,
     updateSettings,
     upsertBudget,
     loadDemoData,
@@ -27,17 +35,33 @@ export const SettingsPage: React.FC = () => {
     showToast,
   } = useFinance();
 
-  const [displayName, setDisplayName] = useState(settings.displayName);
-  const [email, setEmail] = useState(settings.email);
+  const [displayName, setDisplayName] = useState(
+    authDisplayName || settings.displayName
+  );
+  const [email, setEmail] = useState(authEmail || settings.email);
   const [monthlyBudgetPref, setMonthlyBudgetPref] = useState(
     String(settings.monthlyBudgetPreference)
   );
+  const [savingPrefs, setSavingPrefs] = useState(false);
   const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
 
-  const handleSavePreferences = (e: React.FormEvent) => {
+  useEffect(() => {
+    setDisplayName(authDisplayName || settings.displayName);
+    setEmail(authEmail || settings.email);
+    setMonthlyBudgetPref(String(settings.monthlyBudgetPreference));
+  }, [
+    authDisplayName,
+    authEmail,
+    settings.displayName,
+    settings.email,
+    settings.monthlyBudgetPreference,
+  ]);
+
+  const handleSavePreferences = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmedName = displayName.trim() || 'User';
-    const trimmedEmail = email.trim() || 'user@spendsense.in';
+    if (savingPrefs) return;
+    const trimmedName = displayName.trim() || authDisplayName || 'User';
+    const resolvedEmail = authEmail || email.trim();
     const parsedBudget = parseFloat(monthlyBudgetPref);
     if (Number.isNaN(parsedBudget) || parsedBudget <= 0) {
       showToast('Monthly budget preference must be greater than ₹0.', 'error');
@@ -45,17 +69,24 @@ export const SettingsPage: React.FC = () => {
     }
 
     const roundedBudget = Math.round(parsedBudget * 100) / 100;
-    updateSettings({
+    setSavingPrefs(true);
+    const settingsOk = await updateSettings({
       displayName: trimmedName,
-      email: trimmedEmail,
+      email: resolvedEmail,
       monthlyBudgetPreference: roundedBudget,
     });
-    upsertBudget({
-      category: 'Overall',
-      monthlyLimit: roundedBudget,
-      month: selectedMonth,
-    });
-    showToast('Profile and budget preferences saved.', 'success');
+    const budgetOk = settingsOk
+      ? await upsertBudget({
+          category: 'Overall',
+          monthlyLimit: roundedBudget,
+          month: selectedMonth,
+        })
+      : false;
+    setSavingPrefs(false);
+
+    if (settingsOk && budgetOk) {
+      showToast('Profile and budget preferences saved.', 'success');
+    }
   };
 
   const handleExportCsv = () => {
@@ -76,33 +107,48 @@ export const SettingsPage: React.FC = () => {
     showToast(`Exported ${transactions.length} transactions to CSV.`, 'success');
   };
 
-  const handleLoadDemo = () => {
-    loadDemoData();
-    setMonthlyBudgetPref('25000');
-    showToast('Loaded realistic Indian personal finance demo data.', 'success');
+  const handleLoadDemo = async () => {
+    const ok = await loadDemoData();
+    if (ok) {
+      showToast('Loaded realistic Indian personal finance demo data.', 'success');
+    }
   };
 
-  const handleClearDemoOnly = () => {
-    clearDemoData();
-    showToast('Cleared sample demo transactions. Your own entries remain intact.', 'info');
+  const handleClearDemoOnly = async () => {
+    const ok = await clearDemoData();
+    if (ok) {
+      showToast('Cleared sample demo transactions. Your own entries remain intact.', 'info');
+    }
   };
 
-  const handleConfirmClearAll = () => {
-    clearAllData();
-    setConfirmClearAllOpen(false);
-    showToast('All application transactions and budgets have been cleared.', 'info');
+  const handleConfirmClearAll = async () => {
+    const ok = await clearAllData();
+    if (ok) {
+      setConfirmClearAllOpen(false);
+      showToast('All application transactions and budgets have been cleared.', 'info');
+    }
   };
 
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div>
-        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#101D35] dark:text-white">
-          Settings
-        </h1>
-        <p className="mt-0.5 text-[13px] font-medium text-[#607080] dark:text-[#8EB0A3]">
-          Manage your profile, currency preferences, default budget, and local data.
-        </p>
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#101D35] dark:text-white">
+            Settings
+          </h1>
+          <p className="mt-0.5 text-[13px] font-medium text-[#607080] dark:text-[#8EB0A3]">
+            Manage your profile, currency preferences, default budget, and local data.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="inline-flex h-10 items-center gap-1.5 self-start rounded-xl border border-[#FACCD2] bg-[#FDECEF] px-4 text-xs font-semibold text-[#B92430] transition-colors hover:bg-[#FADADF] dark:border-[#5C2229] dark:bg-[#3A171C]/70 dark:text-[#FFB3B9]"
+        >
+          <LogOut className="h-4 w-4" />
+          <span>Sign Out</span>
+        </button>
       </div>
 
       {/* User & Budget Preferences */}
@@ -144,10 +190,12 @@ export const SettingsPage: React.FC = () => {
                 id="settings-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@spendsense.in"
-                className="w-full rounded-xl border border-[#DCEAE2] bg-white px-3.5 py-2.5 text-sm text-[#101D35] outline-none focus:border-[#079B78] focus:ring-2 focus:ring-[#DDF5EB] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                disabled
+                className="w-full rounded-xl border border-[#DCEAE2] bg-[#F3F8F5] px-3.5 py-2.5 text-sm font-medium text-[#607080] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-[#8EB0A3]"
               />
+              <p className="mt-1 text-[11px] text-[#607080] dark:text-[#8EB0A3]">
+                Managed by your Supabase Auth account.
+              </p>
             </div>
 
             <div>
@@ -196,10 +244,11 @@ export const SettingsPage: React.FC = () => {
           <div className="pt-2">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(0,134,106,0.2)] transition-colors hover:bg-[#079B78]"
+              disabled={savingPrefs}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#00866A] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_6px_16px_rgba(0,134,106,0.2)] transition-colors hover:bg-[#079B78] disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
-              Save Preferences
+              {savingPrefs ? 'Saving...' : 'Save Preferences'}
             </button>
           </div>
         </form>
@@ -213,7 +262,7 @@ export const SettingsPage: React.FC = () => {
               Data &amp; Storage Management
             </h2>
             <p className="mt-0.5 text-xs text-[#607080] dark:text-[#8EB0A3]">
-              Currently storing {transactions.length} transactions and {budgets.length} budgets in LocalStorage.
+              Currently storing {transactions.length} transactions and {budgets.length} budgets in Supabase PostgreSQL.
             </p>
           </div>
           <Database className="h-5 w-5 text-[#00866A] dark:text-[#13A984]" />
@@ -240,8 +289,9 @@ export const SettingsPage: React.FC = () => {
           {/* Load Demo Data */}
           <button
             type="button"
-            onClick={handleLoadDemo}
-            className="flex items-center justify-between rounded-2xl border border-[#DCEAE2] bg-[#FCFEFD] p-4 text-left transition-colors hover:border-[#3195F2] hover:bg-[#EAF4FF]/60 dark:border-[#1C4238] dark:bg-[#091E19] dark:hover:bg-[#122A42]"
+            disabled={mutating}
+            onClick={() => void handleLoadDemo()}
+            className="flex items-center justify-between rounded-2xl border border-[#DCEAE2] bg-[#FCFEFD] p-4 text-left transition-colors hover:border-[#3195F2] hover:bg-[#EAF4FF]/60 disabled:opacity-60 dark:border-[#1C4238] dark:bg-[#091E19] dark:hover:bg-[#122A42]"
           >
             <div>
               <p className="text-sm font-bold text-[#101D35] dark:text-white">
@@ -258,8 +308,9 @@ export const SettingsPage: React.FC = () => {
           {hasDemoData && (
             <button
               type="button"
-              onClick={handleClearDemoOnly}
-              className="flex items-center justify-between rounded-2xl border border-[#FFE0B5] bg-[#FFF4E5]/60 p-4 text-left transition-colors hover:bg-[#FFF4E5] dark:border-[#5C4118] dark:bg-[#3A2810]/40"
+              disabled={mutating}
+              onClick={() => void handleClearDemoOnly()}
+              className="flex items-center justify-between rounded-2xl border border-[#FFE0B5] bg-[#FFF4E5]/60 p-4 text-left transition-colors hover:bg-[#FFF4E5] disabled:opacity-60 dark:border-[#5C4118] dark:bg-[#3A2810]/40"
             >
               <div>
                 <p className="text-sm font-bold text-[#9E5600] dark:text-[#FFC343]">
@@ -276,8 +327,9 @@ export const SettingsPage: React.FC = () => {
           {/* Clear All Data */}
           <button
             type="button"
+            disabled={mutating}
             onClick={() => setConfirmClearAllOpen(true)}
-            className="flex items-center justify-between rounded-2xl border border-[#FACCD2] bg-[#FDECEF]/60 p-4 text-left transition-colors hover:bg-[#FDECEF] dark:border-[#5C2229] dark:bg-[#3A171C]/50"
+            className="flex items-center justify-between rounded-2xl border border-[#FACCD2] bg-[#FDECEF]/60 p-4 text-left transition-colors hover:bg-[#FDECEF] disabled:opacity-60 dark:border-[#5C2229] dark:bg-[#3A171C]/50"
           >
             <div>
               <p className="text-sm font-bold text-[#B92430] dark:text-[#FF7A84]">
@@ -301,8 +353,8 @@ export const SettingsPage: React.FC = () => {
               Privacy &amp; Categorization Transparency
             </p>
             <p>
-              All financial data, budgets, and settings in SpendSense are stored exclusively in your browser&apos;s{' '}
-              <strong>LocalStorage</strong>. SpendSense never requests bank logins, OTPs, or PINs, and does not send your transactions to external servers.
+              All financial data, budgets, and profiles in SpendSense are stored securely in{' '}
+              <strong>Supabase PostgreSQL</strong> with Row Level Security so only your authenticated account can access your records. SpendSense never requests bank logins, OTPs, or PINs.
             </p>
             <p>
               Automatic categorization uses a transparent, deterministic{' '}
@@ -316,10 +368,12 @@ export const SettingsPage: React.FC = () => {
       <ConfirmDialog
         open={confirmClearAllOpen}
         title="Clear all application data?"
-        description="This will permanently delete all transactions (manual, imported, and demo) and all monthly budgets stored in your browser. This action cannot be undone."
-        confirmLabel="Yes, Clear All Data"
-        onConfirm={handleConfirmClearAll}
-        onCancel={() => setConfirmClearAllOpen(false)}
+        description="This will permanently delete all transactions (manual, imported, and demo) and all monthly budgets stored in your account. This action cannot be undone."
+        confirmLabel={mutating ? 'Clearing...' : 'Yes, Clear All Data'}
+        onConfirm={() => void handleConfirmClearAll()}
+        onCancel={() => {
+          if (!mutating) setConfirmClearAllOpen(false);
+        }}
       />
     </div>
   );

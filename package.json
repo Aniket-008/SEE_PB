@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^0.469.0",
     "papaparse": "^5.5.2",

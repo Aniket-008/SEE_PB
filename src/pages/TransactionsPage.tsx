@@ -50,6 +50,8 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const allCategoryOptions: TransactionCategory[] = useMemo(
     () => [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES, 'Uncategorized'],
@@ -119,22 +121,30 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
     }
   };
 
-  const handleInlineCategoryChange = (
+  const handleInlineCategoryChange = async (
     tx: Transaction,
     nextCategory: TransactionCategory
   ) => {
-    updateTransaction(tx.id, {
+    setUpdatingId(tx.id);
+    const ok = await updateTransaction(tx.id, {
       category: nextCategory,
       categorizationMethod: 'manual',
     });
-    showToast(`Changed "${tx.title}" category to ${nextCategory}`, 'success');
+    setUpdatingId(null);
+    if (ok) {
+      showToast(`Changed "${tx.title}" category to ${nextCategory}`, 'success');
+    }
   };
 
-  const confirmDelete = () => {
-    if (!deletingTx) return;
-    deleteTransaction(deletingTx.id);
-    showToast(`Deleted "${deletingTx.title}"`, 'info');
-    setDeletingTx(null);
+  const confirmDelete = async () => {
+    if (!deletingTx || deleting) return;
+    setDeleting(true);
+    const ok = await deleteTransaction(deletingTx.id);
+    setDeleting(false);
+    if (ok) {
+      showToast(`Deleted "${deletingTx.title}"`, 'info');
+      setDeletingTx(null);
+    }
   };
 
   const filteredTotals = useMemo(() => {
@@ -411,14 +421,15 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
                         <div className="flex items-center gap-1.5">
                           <select
                             value={tx.category}
+                            disabled={updatingId === tx.id}
                             onChange={(e) =>
-                              handleInlineCategoryChange(
+                              void handleInlineCategoryChange(
                                 tx,
                                 e.target.value as TransactionCategory
                               )
                             }
                             aria-label={`Change category for ${tx.title}`}
-                            className="rounded-lg border border-[#DCEAE2] bg-white px-2 py-1 text-xs font-semibold text-[#23364A] outline-none focus:border-[#079B78] dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
+                            className="rounded-lg border border-[#DCEAE2] bg-white px-2 py-1 text-xs font-semibold text-[#23364A] outline-none focus:border-[#079B78] disabled:opacity-60 dark:border-[#1C4238] dark:bg-[#091E19] dark:text-white"
                           >
                             {rowCategoryOptions.map((cat) => (
                               <option key={cat} value={cat}>
@@ -486,9 +497,11 @@ export const TransactionsPage: React.FC<TransactionsPageProps> = ({
             ? `Are you sure you want to delete "${deletingTx.title}" (${formatINR(deletingTx.amount)})? All dashboard totals and budgets will update immediately.`
             : ''
         }
-        confirmLabel="Delete"
-        onConfirm={confirmDelete}
-        onCancel={() => setDeletingTx(null)}
+        confirmLabel={deleting ? 'Deleting...' : 'Delete'}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          if (!deleting) setDeletingTx(null);
+        }}
       />
     </div>
   );
